@@ -1,0 +1,6 @@
+{
+  "name": "KinerjaKu — Portal Laporan Kegiatan & Capaian Harian Karyawan",
+  "description": "Aplikasi dashboard pelaporan aktivitas kerja, distribusi waktu, dan pemantauan capaian KPI harian karyawan dengan visualisasi terstruktur dan ekspor laporan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
