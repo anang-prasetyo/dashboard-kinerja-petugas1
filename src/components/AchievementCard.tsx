@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import gsap from 'gsap';
 import {
   Award,
   ChevronDown,
@@ -15,6 +16,7 @@ import {
   FileBarChart2,
 } from 'lucide-react';
 import { EmployeeProfile, PeriodScope } from '../types/dashboard';
+import { useGsapScope, prefersReducedMotion } from '../hooks/useGsapAnimations';
 
 interface AchievementCardProps {
   employee: EmployeeProfile;
@@ -57,8 +59,33 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [hoveredBlock, setHoveredBlock] = useState<{ day: string; score: number } | null>(null);
 
+  const cardRef = useRef<HTMLElement>(null);
+  const kpiValueRef = useRef<HTMLDivElement>(null);
   const periodRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+
+  useGsapScope(
+    cardRef,
+    () => {
+      gsap.from('[data-gsap-fade]', {
+        opacity: 0,
+        y: 10,
+        duration: 0.4,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+      gsap.from('[data-gsap-heatcell]', {
+        opacity: 0,
+        scale: 0.65,
+        duration: 0.35,
+        stagger: 0.025,
+        ease: 'back.out(1.4)',
+        clearProps: 'transform',
+      });
+    },
+    [employee.id, showHeatmapMatrix]
+  );
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -76,13 +103,61 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
   const effectivePeriod: PeriodScope = lockedMonthlyOnly ? 'Bulan Ini' : period;
   const currentMetric = employee.achievementRates[effectivePeriod];
 
+  const handleToggleMetricDisplay = () => {
+    if (!kpiValueRef.current || prefersReducedMotion()) {
+      setShowPointsMode((prev) => !prev);
+      return;
+    }
+    gsap.to(kpiValueRef.current, {
+      opacity: 0,
+      y: -4,
+      duration: 0.14,
+      ease: 'power2.in',
+      onComplete: () => {
+        setShowPointsMode((prev) => !prev);
+        if (kpiValueRef.current) {
+          gsap.fromTo(
+            kpiValueRef.current,
+            { opacity: 0, y: 5 },
+            { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+          );
+        }
+      },
+    });
+  };
+
+  const handlePeriodSelect = (opt: PeriodScope) => {
+    setPeriodMenuOpen(false);
+    if (opt === effectivePeriod || !kpiValueRef.current || prefersReducedMotion()) {
+      onPeriodChange(opt);
+      return;
+    }
+    gsap.to(kpiValueRef.current, {
+      opacity: 0,
+      y: -4,
+      duration: 0.14,
+      ease: 'power2.in',
+      onComplete: () => {
+        onPeriodChange(opt);
+        if (kpiValueRef.current) {
+          gsap.fromTo(
+            kpiValueRef.current,
+            { opacity: 0, y: 5 },
+            { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+          );
+        }
+      },
+    });
+  };
+
   return (
     <section
+      ref={cardRef}
       aria-label={lockedMonthlyOnly ? 'Ringkasan capaian bulanan' : 'Ringkasan capaian harian'}
       className="bg-white rounded-[22px] p-5 sm:p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]"
     >
       {/* Card Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div data-gsap-fade className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
             <Award className="w-[18px] h-[18px]" />
@@ -116,10 +191,7 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
                   <button
                     key={opt}
                     type="button"
-                    onClick={() => {
-                      onPeriodChange(opt);
-                      setPeriodMenuOpen(false);
-                    }}
+                    onClick={() => handlePeriodSelect(opt)}
                     className={`w-full px-3 py-2 text-left text-xs font-medium transition-colors ${
                       opt === effectivePeriod
                         ? 'bg-[#F4F8FF] text-brand-accent font-semibold'
@@ -137,14 +209,14 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
 
       {/* Main KPI + Mini Pixel Matrix Grid */}
       <div className="mt-5 flex items-end justify-between gap-4">
-        <div className="min-w-0">
+        <div ref={kpiValueRef} data-gsap-fade className="min-w-0">
           <div className="flex items-center gap-2.5">
             <span className="font-display-serif text-[36px] sm:text-[42px] font-semibold tracking-tight text-[#111318] leading-none tabular-nums">
               {showPointsMode ? currentMetric.points : currentMetric.score}
             </span>
             <button
               type="button"
-              onClick={() => setShowPointsMode((prev) => !prev)}
+              onClick={handleToggleMetricDisplay}
               title={showPointsMode ? 'Tampilkan persentase capaian' : 'Tampilkan poin kinerja'}
               aria-label="Ubah tampilan persentase atau poin"
               className="w-8 h-8 rounded-full border border-[#E5E7EB] hover:bg-[#F7F8FA] flex items-center justify-center text-[#6B7280] hover:text-[#111318] transition-colors shrink-0"
@@ -177,6 +249,7 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
                 <div key={colIdx} className="flex flex-col gap-1.5">
                   {col.map((cell, rowIdx) => (
                     <button
+                      data-gsap-heatcell
                       key={`${colIdx}-${rowIdx}`}
                       type="button"
                       onMouseEnter={() => setHoveredBlock({ day: cell.day, score: cell.score })}
@@ -193,7 +266,7 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
       </div>
 
       {/* Action Buttons Row */}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
+      <div data-gsap-fade className="mt-6 flex flex-wrap items-center gap-2">
         {!readOnly ? (
           <>
             <button

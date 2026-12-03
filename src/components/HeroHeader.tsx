@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import gsap from 'gsap';
 import {
   Search,
   Bell,
@@ -22,6 +23,7 @@ import {
   UserRole,
 } from '../types/dashboard';
 import { HERO_BACKDROP_PATH, ROLE_META } from '../data/mockData';
+import { useGsapScope, animateFadeOut } from '../hooks/useGsapAnimations';
 
 interface HeroHeaderProps {
   brandName: string;
@@ -56,13 +58,73 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
 }) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  const notifPopoverRef = useRef<HTMLDivElement>(null);
+  const profilePopoverRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const userRole: UserRole = loggedInUser.userRole;
   const roleInfo = ROLE_META[userRole];
   const isInspectingOther = loggedInUser.id !== viewedEmployee.id;
+
+  useGsapScope(
+    headerRef,
+    () => {
+      gsap.from('[data-gsap-hero-text]', {
+        opacity: 0,
+        y: 10,
+        duration: 0.42,
+        stagger: 0.06,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+    },
+    [loggedInUser.id, viewedEmployee.id]
+  );
+
+  useGsapScope(
+    notifPopoverRef,
+    () => {
+      if (notifOpen && notifPopoverRef.current) {
+        gsap.fromTo(
+          notifPopoverRef.current,
+          { opacity: 0, y: -6, scale: 0.98 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out' }
+        );
+      }
+    },
+    [notifOpen]
+  );
+
+  useGsapScope(
+    profilePopoverRef,
+    () => {
+      if (profileOpen && profilePopoverRef.current) {
+        gsap.fromTo(
+          profilePopoverRef.current,
+          { opacity: 0, y: -6, scale: 0.98 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out' }
+        );
+      }
+    },
+    [profileOpen]
+  );
+
+  const closeNotif = () => {
+    animateFadeOut(notifPopoverRef.current, () => setNotifOpen(false), {
+      duration: 0.14,
+      y: -4,
+    });
+  };
+
+  const closeProfile = () => {
+    animateFadeOut(profilePopoverRef.current, () => setProfileOpen(false), {
+      duration: 0.14,
+      y: -4,
+    });
+  };
 
   const navItems: {
     id: NavTabId;
@@ -94,16 +156,16 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
+      if (notifOpen && notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        closeNotif();
       }
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
-        setProfileOpen(false);
+      if (profileOpen && profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        closeProfile();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [notifOpen, profileOpen]);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchQuery.trim() && activeTab === 'ringkasan') {
@@ -113,7 +175,7 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
   };
 
   return (
-    <header className="relative bg-[#05070B] text-white overflow-visible no-print">
+    <header ref={headerRef} className="relative bg-[#05070B] text-white overflow-visible no-print">
       {/* Background Art Layer */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <img
@@ -201,8 +263,12 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setNotifOpen((prev) => !prev);
-                  setProfileOpen(false);
+                  if (notifOpen) {
+                    closeNotif();
+                  } else {
+                    setNotifOpen(true);
+                    setProfileOpen(false);
+                  }
                 }}
                 aria-label="Buka notifikasi"
                 className="relative w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/20 flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
@@ -216,7 +282,10 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white text-[#111318] shadow-xl border border-[#E5E7EB] overflow-hidden z-50">
+                <div
+                  ref={notifPopoverRef}
+                  className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white text-[#111318] shadow-xl border border-[#E5E7EB] overflow-hidden z-50"
+                >
                   <div className="flex items-center justify-between px-4 py-3 border-b border-[#F1F3F5]">
                     <span className="text-sm font-semibold">Notifikasi Kinerja</span>
                     <button
@@ -272,8 +341,12 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setProfileOpen((prev) => !prev);
-                  setNotifOpen(false);
+                  if (profileOpen) {
+                    closeProfile();
+                  } else {
+                    setProfileOpen(true);
+                    setNotifOpen(false);
+                  }
                 }}
                 aria-label="Menu akun pengguna"
                 className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
@@ -291,7 +364,10 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2.5 w-72 rounded-2xl bg-white text-[#111318] shadow-xl border border-[#E5E7EB] overflow-hidden z-50">
+                <div
+                  ref={profilePopoverRef}
+                  className="absolute right-0 mt-2.5 w-72 rounded-2xl bg-white text-[#111318] shadow-xl border border-[#E5E7EB] overflow-hidden z-50"
+                >
                   <div className="px-4 py-3 border-b border-[#F1F3F5]">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-[#111318] truncate">
@@ -386,7 +462,10 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
 
         {/* Date, Role Metadata & Display Greeting */}
         <div className="mt-7 sm:mt-8 mb-6 sm:mb-7">
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-white/75 tracking-wide">
+          <div
+            data-gsap-hero-text
+            className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-white/75 tracking-wide"
+          >
             <span>Rabu, 2 Desember 2026</span>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 text-white/95 font-medium">
@@ -399,7 +478,10 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
             <span className="font-mono-tabular text-white/65">{viewedEmployee.nip}</span>
           </div>
 
-          <h1 className="mt-2 text-[28px] sm:text-[38px] font-medium tracking-tight leading-[1.15] text-white">
+          <h1
+            data-gsap-hero-text
+            className="mt-2 text-[28px] sm:text-[38px] font-medium tracking-tight leading-[1.15] text-white"
+          >
             {isInspectingOther ? (
               <>
                 Meninjau Kinerja,{' '}

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import gsap from 'gsap';
 import {
   Printer,
   Download,
@@ -30,6 +31,7 @@ import { ACCENT_THEMES, ROLE_META } from '../data/mockData';
 import { ActivityHistoryCard } from './ActivityHistoryCard';
 import { KpiGoalsCard } from './KpiGoalsCard';
 import { formatDuration } from './ActivityDistributionCard';
+import { useGsapScope } from '../hooks/useGsapAnimations';
 
 interface TeamViewProps {
   loggedInUser: EmployeeProfile;
@@ -52,6 +54,22 @@ export const TeamView: React.FC<TeamViewProps> = ({
 }) => {
   const [revisionTargetId, setRevisionTargetId] = useState<string | null>(null);
   const [revisionNote, setRevisionNote] = useState('');
+  const teamRef = useRef<HTMLDivElement>(null);
+
+  useGsapScope(
+    teamRef,
+    () => {
+      gsap.from('[data-gsap-team-card]', {
+        opacity: 0,
+        y: 12,
+        duration: 0.4,
+        stagger: 0.06,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+    },
+    [teamMembers.length]
+  );
 
   const isAdmin = loggedInUser.userRole === 'admin';
   const waitingCount = teamMembers.filter(
@@ -70,8 +88,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
       : '0.0';
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-[22px] p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]">
+    <div ref={teamRef} className="space-y-6">
+      <div
+        data-gsap-team-card
+        className="bg-white rounded-[22px] p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-brand-accent flex items-center justify-center">
@@ -114,6 +135,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
             return (
               <div
+                data-gsap-team-card
                 key={member.id}
                 className={`rounded-2xl border p-5 transition-colors flex flex-col justify-between ${
                   isCurrent
@@ -900,6 +922,31 @@ export const KpiFullView: React.FC<KpiFullViewProps> = ({
   onOpenAddGoalModal,
   readOnly = false,
 }) => {
+  const perfRef = useRef<HTMLDivElement>(null);
+
+  useGsapScope(
+    perfRef,
+    () => {
+      gsap.from('[data-gsap-perf-item]', {
+        opacity: 0,
+        y: 8,
+        duration: 0.36,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+      gsap.from('[data-gsap-perf-bar]', {
+        scaleX: 0,
+        transformOrigin: 'left center',
+        duration: 0.55,
+        stagger: 0.07,
+        ease: 'power3.out',
+        clearProps: 'transform',
+      });
+    },
+    [employee.id]
+  );
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div className="lg:col-span-7">
@@ -910,17 +957,20 @@ export const KpiFullView: React.FC<KpiFullViewProps> = ({
           readOnly={readOnly}
         />
       </div>
-      <div className="lg:col-span-5 bg-white rounded-[22px] p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]">
-        <h3 className="text-[15px] font-semibold text-[#111318]">
+      <div
+        ref={perfRef}
+        className="lg:col-span-5 bg-white rounded-[22px] p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]"
+      >
+        <h3 data-gsap-perf-item className="text-[15px] font-semibold text-[#111318]">
           Hasil Performa Bulanan ({employee.firstName})
         </h3>
-        <p className="text-xs text-[#6B7280] mt-1">
+        <p data-gsap-perf-item className="text-xs text-[#6B7280] mt-1">
           Evaluasi resmi indikator capaian bulanan dan ketepatan laporan kinerja.
         </p>
 
         <div className="mt-5 space-y-4">
           {employee.monthlyPerformance.map((item) => (
-            <div key={item.label}>
+            <div data-gsap-perf-item key={item.label}>
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="font-medium text-[#374151]">{item.label}</span>
                 <span className="font-semibold text-[#111318] font-mono-tabular">
@@ -930,6 +980,7 @@ export const KpiFullView: React.FC<KpiFullViewProps> = ({
               </div>
               <div className="h-2 rounded-full bg-[#EDF1F7] overflow-hidden">
                 <div
+                  data-gsap-perf-bar
                   style={{ width: `${Math.min(100, item.percentage)}%` }}
                   className="h-full rounded-full bg-brand-accent"
                 />
@@ -938,7 +989,7 @@ export const KpiFullView: React.FC<KpiFullViewProps> = ({
           ))}
         </div>
 
-        <div className="mt-6 pt-4 border-t border-[#F1F3F5] text-xs space-y-1.5">
+        <div data-gsap-perf-item className="mt-6 pt-4 border-t border-[#F1F3F5] text-xs space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[#6B7280]">Status Evaluasi Atasan</span>
             <span className="font-semibold text-[#111318]">{employee.approvalStatus}</span>

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import gsap from 'gsap';
 import {
   Target,
   Layers,
@@ -9,6 +10,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { KpiGoal } from '../types/dashboard';
+import { useGsapScope } from '../hooks/useGsapAnimations';
 
 interface KpiGoalsCardProps {
   goals: KpiGoal[];
@@ -33,9 +35,34 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
   readOnly = false,
 }) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useGsapScope(
+    sectionRef,
+    () => {
+      gsap.from('[data-gsap-goal-card]', {
+        opacity: 0,
+        y: 10,
+        duration: 0.38,
+        stagger: 0.06,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+      gsap.from('[data-gsap-goal-bar]', {
+        scaleX: 0,
+        transformOrigin: 'left center',
+        duration: 0.55,
+        stagger: 0.07,
+        ease: 'power3.out',
+        clearProps: 'transform',
+      });
+    },
+    [goals.length]
+  );
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Target dan KPI bulanan"
       className="bg-white rounded-[22px] p-5 sm:p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)] flex flex-col justify-between h-full"
     >
@@ -70,6 +97,7 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
 
             return (
               <div
+                data-gsap-goal-card
                 key={goal.id}
                 className="rounded-2xl border border-[#EFEFF2] bg-[#FCFDFE] p-4 hover:border-[#DCE3EE] transition-colors relative"
               >
@@ -131,6 +159,7 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
                 {/* Signature Diagonal Striped Progress Bar */}
                 <div className="mt-2 h-2.5 w-full rounded-full bg-[#EDF1F7] overflow-hidden">
                   <div
+                    data-gsap-goal-bar
                     style={{ width: `${pct}%` }}
                     className="h-full rounded-full bg-diagonal-stripes-blue transition-all duration-300"
                   />

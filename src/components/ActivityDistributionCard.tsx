@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import gsap from 'gsap';
 import { Clock } from 'lucide-react';
 import { ActivityCategory, ActivityEntry } from '../types/dashboard';
+import { useGsapScope } from '../hooks/useGsapAnimations';
 
 interface ActivityDistributionCardProps {
   activities: ActivityEntry[];
@@ -35,6 +37,31 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
   onSelectCategory,
 }) => {
   const [hoveredCat, setHoveredCat] = useState<ActivityCategory | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+
+  useGsapScope(
+    cardRef,
+    () => {
+      gsap.from('[data-gsap-dist-text]', {
+        opacity: 0,
+        y: 8,
+        duration: 0.36,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+      gsap.from('[data-gsap-pillbar]', {
+        opacity: 0,
+        scaleY: 0.15,
+        transformOrigin: 'bottom center',
+        duration: 0.42,
+        stagger: 0.012,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+    },
+    [activities.length]
+  );
 
   const totalMinutes = activities.reduce((acc, item) => acc + item.durationMinutes, 0);
   const safeTotal = totalMinutes > 0 ? totalMinutes : 1;
@@ -51,7 +78,6 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
     };
   });
 
-  // Allocate 40 pill segments proportionally across categories
   const TOTAL_PILLS = 40;
   let remaining = TOTAL_PILLS;
   const pillCounts = breakdown.map((item, idx) => {
@@ -82,11 +108,12 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
 
   return (
     <section
+      ref={cardRef}
       aria-label="Distribusi waktu aktivitas"
       className="bg-white rounded-[22px] p-5 sm:p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div data-gsap-dist-text className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
             <Clock className="w-[18px] h-[18px]" />
@@ -106,7 +133,10 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
       </div>
 
       {/* Logged vs Target Hours */}
-      <div className="mt-4 flex items-baseline justify-between gap-2 text-xs sm:text-[13px]">
+      <div
+        data-gsap-dist-text
+        className="mt-4 flex items-baseline justify-between gap-2 text-xs sm:text-[13px]"
+      >
         <div className="font-semibold text-[#111318] tabular-nums">
           {activeCategoryInfo ? (
             <span>
@@ -133,6 +163,7 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
             (!hoveredCat && selectedCategory !== 'Semua' && selectedCategory !== pill.category);
           return (
             <button
+              data-gsap-pillbar
               key={idx}
               type="button"
               onMouseEnter={() => setHoveredCat(pill.category)}
@@ -151,7 +182,7 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
       </div>
 
       {/* Legend Items */}
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] sm:text-xs">
+      <div data-gsap-dist-text className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] sm:text-xs">
         {breakdown.map((item) => {
           const active = selectedCategory === item.key;
           return (

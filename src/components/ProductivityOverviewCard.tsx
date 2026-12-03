@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import gsap from 'gsap';
 import { BarChart3, Calendar, ChevronDown, TrendingUp } from 'lucide-react';
 import { EmployeeProfile } from '../types/dashboard';
+import { useGsapScope, prefersReducedMotion } from '../hooks/useGsapAnimations';
 
 interface ProductivityOverviewCardProps {
   employee: EmployeeProfile;
@@ -12,18 +14,67 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
   const [timeframe, setTimeframe] = useState<'Bulanan' | 'Mingguan'>('Bulanan');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [hoveredColId, setHoveredColId] = useState<string | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const chartContainerRef = useRef<HTMLDivElement>(null);
 
   const chartData = timeframe === 'Bulanan' ? employee.monthlyChart : employee.weeklyChart;
-  const yTicks = timeframe === 'Bulanan' ? ['60', '50', '40', '30', '20', '10'] : ['12', '10', '8', '6', '4', '2'];
+  const yTicks =
+    timeframe === 'Bulanan' ? ['60', '50', '40', '30', '20', '10'] : ['12', '10', '8', '6', '4', '2'];
+
+  useGsapScope(
+    cardRef,
+    () => {
+      gsap.from('[data-gsap-chart-text]', {
+        opacity: 0,
+        y: 8,
+        duration: 0.38,
+        stagger: 0.045,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+      gsap.from('[data-gsap-chart-bar]', {
+        opacity: 0,
+        scaleY: 0.08,
+        transformOrigin: 'bottom center',
+        duration: 0.52,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'transform',
+      });
+    },
+    [employee.id, timeframe]
+  );
+
+  const handleTimeframeSwitch = (opt: 'Bulanan' | 'Mingguan') => {
+    setDropdownOpen(false);
+    if (opt === timeframe || !chartContainerRef.current || prefersReducedMotion()) {
+      setTimeframe(opt);
+      return;
+    }
+
+    gsap.to(chartContainerRef.current, {
+      opacity: 0,
+      y: 6,
+      duration: 0.16,
+      ease: 'power2.in',
+      onComplete: () => {
+        setTimeframe(opt);
+        if (chartContainerRef.current) {
+          gsap.set(chartContainerRef.current, { opacity: 1, y: 0 });
+        }
+      },
+    });
+  };
 
   return (
     <section
+      ref={cardRef}
       aria-label="Ikhtisar capaian dan output"
       className="bg-white rounded-[22px] p-5 sm:p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)] flex flex-col justify-between h-full"
     >
       {/* Header Row */}
       <div>
-        <div className="flex items-center justify-between gap-3">
+        <div data-gsap-chart-text className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
               <BarChart3 className="w-[18px] h-[18px]" />
@@ -49,13 +100,10 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
                   <button
                     key={opt}
                     type="button"
-                    onClick={() => {
-                      setTimeframe(opt);
-                      setDropdownOpen(false);
-                    }}
+                    onClick={() => handleTimeframeSwitch(opt)}
                     className={`w-full px-3 py-2 text-left text-xs font-medium transition-colors ${
                       timeframe === opt
-                        ? 'bg-[#F4F8FF] text-[#1470FF] font-semibold'
+                        ? 'bg-[#F4F8FF] text-brand-accent font-semibold'
                         : 'text-[#374151] hover:bg-[#F9FAFB]'
                     }`}
                   >
@@ -68,7 +116,7 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
         </div>
 
         {/* Summary Metric */}
-        <div className="mt-5">
+        <div data-gsap-chart-text className="mt-5">
           <p className="text-xs font-medium text-[#6B7280]">Total Output Selesai</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-3">
             <span className="font-display-serif text-[32px] sm:text-[36px] font-semibold tracking-tight text-[#111318] leading-none tabular-nums">
@@ -85,10 +133,13 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
         </div>
       </div>
 
-      {/* Stepped Diagonal-Striped Gradient Chart matching Payment Overview */}
-      <div className="mt-6 flex items-stretch gap-3">
+      {/* Stepped Diagonal-Striped Gradient Chart */}
+      <div ref={chartContainerRef} className="mt-6 flex items-stretch gap-3">
         {/* Y-Axis Labels */}
-        <div className="hidden sm:flex flex-col justify-between pb-7 pt-10 text-[11px] font-mono-tabular text-[#9CA3AF] select-none w-6 text-right">
+        <div
+          data-gsap-chart-text
+          className="hidden sm:flex flex-col justify-between pb-7 pt-10 text-[11px] font-mono-tabular text-[#9CA3AF] select-none w-6 text-right"
+        >
           {yTicks.map((tick) => (
             <span key={tick}>{tick}</span>
           ))}
@@ -98,7 +149,6 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
         <div className="flex-1 grid grid-cols-5 gap-2 sm:gap-3 items-end">
           {chartData.map((col, index) => {
             const isHovered = hoveredColId === col.id;
-            // Match reference: columns 1,2,3,5 have diagonal stripes on top, col 4 has solid top band
             const solidAccent = index === 3;
             const barHeightPct = Math.max(24, Math.round(col.fillRatio * 100));
 
@@ -110,7 +160,10 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
                 className="relative flex flex-col items-center group cursor-pointer"
               >
                 {/* Stage label & Bold Metric */}
-                <div className="text-center mb-2.5 min-h-[34px] flex flex-col justify-end">
+                <div
+                  data-gsap-chart-text
+                  className="text-center mb-2.5 min-h-[34px] flex flex-col justify-end"
+                >
                   <span className="text-[10px] sm:text-[11px] text-[#6B7280] leading-tight line-clamp-1">
                     {col.stageLabel}
                   </span>
@@ -129,6 +182,7 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
                 {/* Bar Container */}
                 <div className="w-full h-[170px] sm:h-[185px] flex items-end relative border-b border-[#F1F3F5]">
                   <div
+                    data-gsap-chart-bar
                     style={{ height: `${barHeightPct}%` }}
                     className={`w-full rounded-t-[6px] overflow-hidden relative transition-all duration-200 ${
                       isHovered ? 'brightness-95 scale-[1.01]' : ''
@@ -154,7 +208,10 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
                 </div>
 
                 {/* Bottom Date Range */}
-                <span className="mt-2.5 text-[10px] sm:text-[11px] text-[#6B7280] text-center whitespace-nowrap tabular-nums">
+                <span
+                  data-gsap-chart-text
+                  className="mt-2.5 text-[10px] sm:text-[11px] text-[#6B7280] text-center whitespace-nowrap tabular-nums"
+                >
                   {col.rangeLabel}
                 </span>
               </div>

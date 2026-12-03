@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import gsap from 'gsap';
 import {
   History,
   Search,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ActivityCategory, ActivityEntry, ActivityStatus } from '../types/dashboard';
 import { formatDuration } from './ActivityDistributionCard';
+import { useGsapScope, prefersReducedMotion } from '../hooks/useGsapAnimations';
 
 interface ActivityHistoryCardProps {
   activities: ActivityEntry[];
@@ -67,6 +69,7 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
   const [filterOpen, setFilterOpen] = useState(false);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const filterRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -94,8 +97,39 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
 
   const displayed = maxRows ? filtered.slice(0, maxRows) : filtered;
 
+  useGsapScope(
+    sectionRef,
+    () => {
+      gsap.from('[data-gsap-table-row]', {
+        opacity: 0,
+        y: 8,
+        duration: 0.34,
+        stagger: 0.04,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+    },
+    [displayed.length, statusFilter, selectedCategory, searchQuery]
+  );
+
+  const handleAnimatedDelete = (rowId: string) => {
+    const rowEl = sectionRef.current?.querySelector(`[data-row-id="${rowId}"]`);
+    if (!rowEl || prefersReducedMotion()) {
+      onDeleteActivity(rowId);
+      return;
+    }
+    gsap.to(rowEl, {
+      opacity: 0,
+      x: -12,
+      duration: 0.2,
+      ease: 'power2.in',
+      onComplete: () => onDeleteActivity(rowId),
+    });
+  };
+
   return (
     <section
+      ref={sectionRef}
       id="activity-history-section"
       aria-label="Riwayat kegiatan harian"
       className="bg-white rounded-[22px] p-5 sm:p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]"
@@ -255,6 +289,8 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
 
                 return (
                   <tr
+                    data-gsap-table-row
+                    data-row-id={item.id}
                     key={item.id}
                     onClick={() => onSelectActivity(item)}
                     className="group hover:bg-[#F9FAFB] transition-colors cursor-pointer"
@@ -340,8 +376,8 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                onDeleteActivity(item.id);
                                 setOpenRowMenuId(null);
+                                handleAnimatedDelete(item.id);
                               }}
                               className="w-full px-3 py-2 text-xs text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2"
                             >

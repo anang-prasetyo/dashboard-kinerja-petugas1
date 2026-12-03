@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import gsap from 'gsap';
 import {
   Shield,
   Users,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { EmployeeProfile, UserRole } from '../types/dashboard';
 import { HERO_BACKDROP_PATH, ROLE_META } from '../data/mockData';
+import { useGsapScope, animateFadeOut } from '../hooks/useGsapAnimations';
 
 interface LoginPageProps {
   brandName: string;
@@ -33,6 +35,41 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('••••••••••');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGsapScope(
+    containerRef,
+    () => {
+      gsap.from('[data-gsap-login-card]', {
+        opacity: 0,
+        y: 16,
+        duration: 0.45,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+      gsap.from('[data-gsap-login-item]', {
+        opacity: 0,
+        y: 10,
+        duration: 0.38,
+        stagger: 0.05,
+        delay: 0.08,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+    },
+    []
+  );
+
+  const triggerLogin = (emp: EmployeeProfile) => {
+    if (isLeaving) return;
+    setIsLeaving(true);
+    animateFadeOut(
+      containerRef.current?.querySelector('[data-gsap-login-card]') ?? containerRef.current,
+      () => onLogin(emp),
+      { duration: 0.22, y: -8 }
+    );
+  };
 
   const adminUser = employees.find((e) => e.userRole === 'admin') ?? employees[0];
   const superUser = employees.find((e) => e.userRole === 'superuser') ?? employees[1];
@@ -71,12 +108,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       return;
     }
     setErrorMsg(null);
-    onLogin(matched);
+    triggerLogin(matched);
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F4F7] flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-[1120px] bg-white rounded-[28px] border border-[#E5E7EB] shadow-[0_20px_60px_rgba(17,19,24,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <div
+      ref={containerRef}
+      className="min-h-screen bg-[#F2F4F7] flex items-center justify-center p-4 sm:p-8"
+    >
+      <div
+        data-gsap-login-card
+        className="w-full max-w-[1120px] bg-white rounded-[28px] border border-[#E5E7EB] shadow-[0_20px_60px_rgba(17,19,24,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+      >
         {/* Left Obsidian Visual & Role Architecture Panel */}
         <div className="lg:col-span-5 relative bg-[#05070B] text-white p-7 sm:p-10 flex flex-col justify-between overflow-hidden">
           <img
@@ -95,7 +138,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           />
 
           <div className="relative z-10">
-            <div className="flex items-center gap-2.5">
+            <div data-gsap-login-item className="flex items-center gap-2.5">
               <span className="w-9 h-9 rounded-full bg-brand-accent flex items-center justify-center shadow-[0_4px_16px_rgba(20,112,255,0.45)]">
                 <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 text-white" aria-hidden="true">
                   <path
@@ -116,11 +159,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <span className="text-lg font-semibold tracking-tight">{brandName}</span>
             </div>
 
-            <h1 className="mt-8 text-2xl sm:text-[30px] font-medium leading-[1.2] tracking-tight text-balance">
+            <h1
+              data-gsap-login-item
+              className="mt-8 text-2xl sm:text-[30px] font-medium leading-[1.2] tracking-tight text-balance"
+            >
               Portal Laporan Kegiatan &amp;{' '}
               <span className="font-display-serif italic font-normal">Capaian Karyawan</span>
             </h1>
-            <p className="mt-3 text-xs sm:text-sm text-white/75 leading-relaxed">
+            <p data-gsap-login-item className="mt-3 text-xs sm:text-sm text-white/75 leading-relaxed">
               Sistem pemantauan produktivitas terstruktur dengan pemisahan hak akses tiga tingkat
               untuk tata kelola kinerja perusahaan.
             </p>
@@ -128,12 +174,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           {/* 3-Tier Access Summary */}
           <div className="relative z-10 mt-8 pt-6 border-t border-white/15 space-y-3.5">
-            <p className="text-xs font-semibold text-white/90">Matriks Hak Akses Pengguna</p>
+            <p data-gsap-login-item className="text-xs font-semibold text-white/90">
+              Matriks Hak Akses Pengguna
+            </p>
             {(['admin', 'superuser', 'general'] as UserRole[]).map((roleKey) => {
               const IconComp = ROLE_ICONS[roleKey];
               const meta = ROLE_META[roleKey];
               return (
-                <div key={roleKey} className="flex items-start gap-3">
+                <div data-gsap-login-item key={roleKey} className="flex items-start gap-3">
                   <span className="w-7 h-7 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0 mt-0.5">
                     <IconComp className="w-3.5 h-3.5 text-[#93C5FD]" />
                   </span>
@@ -154,7 +202,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
         {/* Right Login Form & Role Shortcut Panel */}
         <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center">
-          <div>
+          <div data-gsap-login-item>
             <h2 className="text-xl sm:text-2xl font-semibold text-[#111318]">
               Masuk ke Ruang Kerja
             </h2>
@@ -165,7 +213,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           {/* Quick-Login Shortcut Buttons */}
           <div className="mt-6">
-            <p className="text-xs font-semibold text-[#374151] mb-2.5">
+            <p data-gsap-login-item className="text-xs font-semibold text-[#374151] mb-2.5">
               Pintasan Masuk Cepat Berdasarkan Level User
             </p>
             <div className="grid grid-cols-1 gap-2.5">
@@ -174,9 +222,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 const meta = ROLE_META[role];
                 return (
                   <button
+                    data-gsap-login-item
                     key={role}
                     type="button"
-                    onClick={() => onLogin(user)}
+                    disabled={isLeaving}
+                    onClick={() => triggerLogin(user)}
                     className={`w-full p-3 rounded-2xl border bg-white text-left flex items-center gap-3.5 transition-all duration-150 group ${accentClass}`}
                   >
                     <img
@@ -207,7 +257,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
           </div>
 
-          <div className="relative my-6 flex items-center">
+          <div data-gsap-login-item className="relative my-6 flex items-center">
             <div className="flex-1 border-t border-[#E5E7EB]" />
             <span className="px-3 text-[11px] font-medium text-[#6B7280]">
               atau masuk dengan email perusahaan
@@ -215,7 +265,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <div className="flex-1 border-t border-[#E5E7EB]" />
           </div>
 
-          <form onSubmit={handleManualSubmit} className="space-y-4">
+          <form data-gsap-login-item onSubmit={handleManualSubmit} className="space-y-4">
             {errorMsg && (
               <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs text-[#DC2626]">
                 {errorMsg}
@@ -271,6 +321,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </p>
               <button
                 type="submit"
+                disabled={isLeaving}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-accent text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 <span>Masuk</span>
