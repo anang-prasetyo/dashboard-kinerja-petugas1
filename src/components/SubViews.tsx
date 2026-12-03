@@ -59,14 +59,22 @@ export const TeamView: React.FC<TeamViewProps> = ({
   useGsapScope(
     teamRef,
     () => {
-      gsap.from('[data-gsap-team-card]', {
-        opacity: 0,
-        y: 12,
-        duration: 0.4,
-        stagger: 0.06,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
+      const cards = teamRef.current?.querySelectorAll('[data-gsap-team-card]');
+      if (cards && cards.length > 0) {
+        gsap.killTweensOf(cards);
+        gsap.fromTo(
+          cards,
+          { opacity: 0, y: 12 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.38,
+            stagger: 0.06,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
     [teamMembers.length]
   );
@@ -927,22 +935,40 @@ export const KpiFullView: React.FC<KpiFullViewProps> = ({
   useGsapScope(
     perfRef,
     () => {
-      gsap.from('[data-gsap-perf-item]', {
-        opacity: 0,
-        y: 8,
-        duration: 0.36,
-        stagger: 0.05,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
-      gsap.from('[data-gsap-perf-bar]', {
-        scaleX: 0,
-        transformOrigin: 'left center',
-        duration: 0.55,
-        stagger: 0.07,
-        ease: 'power3.out',
-        clearProps: 'transform',
-      });
+      const items = perfRef.current?.querySelectorAll('[data-gsap-perf-item]');
+      if (items && items.length > 0) {
+        gsap.killTweensOf(items);
+        gsap.fromTo(
+          items,
+          { opacity: 0, y: 8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.36,
+            stagger: 0.05,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
+
+      const bars = perfRef.current?.querySelectorAll('[data-gsap-perf-bar]');
+      if (bars && bars.length > 0) {
+        gsap.killTweensOf(bars);
+        gsap.fromTo(
+          bars,
+          { opacity: 0, scaleX: 0 },
+          {
+            opacity: 1,
+            scaleX: 1,
+            transformOrigin: 'left center',
+            duration: 0.5,
+            stagger: 0.07,
+            ease: 'power3.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
     [employee.id]
   );

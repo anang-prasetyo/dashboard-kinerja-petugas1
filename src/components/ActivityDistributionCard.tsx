@@ -39,28 +39,49 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
   const [hoveredCat, setHoveredCat] = useState<ActivityCategory | null>(null);
   const cardRef = useRef<HTMLElement>(null);
 
+  const activityAnimationKey = activities
+    .map((a) => `${a.id}:${a.durationMinutes}:${a.category}`)
+    .join(',');
+
   useGsapScope(
     cardRef,
     () => {
-      gsap.from('[data-gsap-dist-text]', {
-        opacity: 0,
-        y: 8,
-        duration: 0.36,
-        stagger: 0.05,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
-      gsap.from('[data-gsap-pillbar]', {
-        opacity: 0,
-        scaleY: 0.15,
-        transformOrigin: 'bottom center',
-        duration: 0.42,
-        stagger: 0.012,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
+      const textEls = cardRef.current?.querySelectorAll('[data-gsap-dist-text]');
+      if (textEls && textEls.length > 0) {
+        gsap.killTweensOf(textEls);
+        gsap.fromTo(
+          textEls,
+          { opacity: 0, y: 8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.36,
+            stagger: 0.05,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
+
+      const pillEls = cardRef.current?.querySelectorAll('[data-gsap-pillbar]');
+      if (pillEls && pillEls.length > 0) {
+        gsap.killTweensOf(pillEls);
+        gsap.fromTo(
+          pillEls,
+          { opacity: 0, scaleY: 0.12 },
+          {
+            opacity: 1,
+            scaleY: 1,
+            transformOrigin: 'bottom center',
+            duration: 0.42,
+            stagger: 0.012,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
-    [activities.length]
+    [activityAnimationKey]
   );
 
   const totalMinutes = activities.reduce((acc, item) => acc + item.durationMinutes, 0);
@@ -163,7 +184,6 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
             (!hoveredCat && selectedCategory !== 'Semua' && selectedCategory !== pill.category);
           return (
             <button
-              data-gsap-pillbar
               key={idx}
               type="button"
               onMouseEnter={() => setHoveredCat(pill.category)}
@@ -172,11 +192,16 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
                 onSelectCategory(selectedCategory === pill.category ? 'Semua' : pill.category)
               }
               aria-label={`${pill.category}: ${pill.pct.toFixed(1)}%`}
-              style={{ backgroundColor: pill.color }}
               className={`h-full flex-1 rounded-[4px] transition-all duration-150 focus:outline-none ${
                 isDimmed ? 'opacity-25 scale-y-90' : 'opacity-100 hover:scale-y-105'
               }`}
-            />
+            >
+              <span
+                data-gsap-pillbar
+                style={{ backgroundColor: pill.color }}
+                className="block w-full h-full rounded-[4px]"
+              />
+            </button>
           );
         })}
       </div>

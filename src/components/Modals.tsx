@@ -59,15 +59,23 @@ const GsapModalShell: React.FC<GsapModalShellProps> = ({
     if (!open) return;
     closingRef.current = false;
     if (!prefersReducedMotion() && backdropRef.current && dialogRef.current) {
+      gsap.killTweensOf([backdropRef.current, dialogRef.current]);
       gsap.fromTo(
         backdropRef.current,
         { opacity: 0 },
-        { opacity: 1, duration: 0.22, ease: 'power2.out' }
+        { opacity: 1, duration: 0.22, ease: 'power2.out', clearProps: 'opacity' }
       );
       gsap.fromTo(
         dialogRef.current,
         { opacity: 0, scale: 0.96, y: 12 },
-        { opacity: 1, scale: 1, y: 0, duration: 0.26, ease: 'power2.out', clearProps: 'transform' }
+        {
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          duration: 0.26,
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
+        }
       );
     }
 

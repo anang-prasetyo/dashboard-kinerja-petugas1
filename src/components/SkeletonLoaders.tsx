@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useLayoutEffect } from 'react';
 import gsap from 'gsap';
 import { NavTabId } from '../types/dashboard';
 import { prefersReducedMotion } from '../hooks/useGsapAnimations';
@@ -11,24 +11,36 @@ interface SkeletonWrapperProps {
 const SkeletonFadeFrame: React.FC<SkeletonWrapperProps> = ({ isExiting, children }) => {
   const frameRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = frameRef.current;
     if (!el || prefersReducedMotion()) return;
+
+    gsap.killTweensOf(el);
 
     if (isExiting) {
       gsap.to(el, {
         opacity: 0,
         y: -4,
-        duration: 0.2,
+        duration: 0.18,
         ease: 'power2.in',
       });
     } else {
       gsap.fromTo(
         el,
         { opacity: 0, y: 6 },
-        { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.22,
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
+        }
       );
     }
+
+    return () => {
+      gsap.killTweensOf(el);
+    };
   }, [isExiting]);
 
   return (

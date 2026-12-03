@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { CheckCircle2, X, Megaphone, ArrowLeft, Info } from 'lucide-react';
 import {
@@ -117,10 +117,10 @@ export default function App() {
       setIsSkeletonExiting(false);
       setIsLazyLoading(true);
 
-      const loadDuration = prefersReducedMotion() ? 120 : 380;
+      const loadDuration = prefersReducedMotion() ? 100 : 340;
       lazyTimerRef.current = window.setTimeout(() => {
         setIsSkeletonExiting(true);
-        const exitDelay = prefersReducedMotion() ? 0 : 190;
+        const exitDelay = prefersReducedMotion() ? 0 : 180;
         lazyTimerRef.current = window.setTimeout(() => {
           setIsLazyLoading(false);
           setIsSkeletonExiting(false);
@@ -129,7 +129,7 @@ export default function App() {
     };
 
     if (mainContentRef.current && !isLazyLoading && !prefersReducedMotion()) {
-      animateFadeOut(mainContentRef.current, startSkeleton, { duration: 0.16, y: -4 });
+      animateFadeOut(mainContentRef.current, startSkeleton, { duration: 0.15, y: -4 });
     } else {
       startSkeleton();
     }
@@ -144,6 +144,24 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ensure mainContentRef always fades in cleanly to opacity 1 when skeleton completes
+  useLayoutEffect(() => {
+    const el = mainContentRef.current;
+    if (!el || isLazyLoading || !loggedInUserId || prefersReducedMotion()) return;
+    gsap.killTweensOf(el);
+    gsap.fromTo(
+      el,
+      { opacity: 0, y: 6 },
+      {
+        opacity: 1,
+        y: 0,
+        duration: 0.24,
+        ease: 'power2.out',
+        clearProps: 'opacity,transform',
+      }
+    );
+  }, [isLazyLoading, loggedInUserId, activeTab, viewedEmployeeId]);
 
   useEffect(() => {
     try {
@@ -166,7 +184,7 @@ export default function App() {
     gsap.fromTo(
       toastRef.current,
       { opacity: 0, y: 12, scale: 0.96 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power2.out' }
+      { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'opacity,transform' }
     );
   }, [toastMessage]);
 

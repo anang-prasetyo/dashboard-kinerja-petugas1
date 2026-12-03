@@ -97,19 +97,29 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
 
   const displayed = maxRows ? filtered.slice(0, maxRows) : filtered;
 
+  const displayedIdsKey = displayed.map((d) => d.id).join(',');
+
   useGsapScope(
     sectionRef,
     () => {
-      gsap.from('[data-gsap-table-row]', {
-        opacity: 0,
-        y: 8,
-        duration: 0.34,
-        stagger: 0.04,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
+      const rows = sectionRef.current?.querySelectorAll('[data-gsap-table-row]');
+      if (rows && rows.length > 0) {
+        gsap.killTweensOf(rows);
+        gsap.fromTo(
+          rows,
+          { opacity: 0, y: 8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.32,
+            stagger: 0.035,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
-    [displayed.length, statusFilter, selectedCategory, searchQuery]
+    [displayedIdsKey, statusFilter, selectedCategory, searchQuery]
   );
 
   const handleAnimatedDelete = (rowId: string) => {

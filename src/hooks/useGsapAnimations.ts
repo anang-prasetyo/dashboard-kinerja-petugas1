@@ -45,6 +45,7 @@ export function animateFadeOut(
     return;
   }
 
+  gsap.killTweensOf(target);
   gsap.to(target, {
     opacity: 0,
     y: options?.y ?? -6,

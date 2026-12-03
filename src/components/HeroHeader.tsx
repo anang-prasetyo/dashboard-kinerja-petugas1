@@ -72,14 +72,22 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
   useGsapScope(
     headerRef,
     () => {
-      gsap.from('[data-gsap-hero-text]', {
-        opacity: 0,
-        y: 10,
-        duration: 0.42,
-        stagger: 0.06,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
+      const els = headerRef.current?.querySelectorAll('[data-gsap-hero-text]');
+      if (els && els.length > 0) {
+        gsap.killTweensOf(els);
+        gsap.fromTo(
+          els,
+          { opacity: 0, y: 10 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.38,
+            stagger: 0.06,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
     [loggedInUser.id, viewedEmployee.id]
   );
@@ -88,10 +96,18 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
     notifPopoverRef,
     () => {
       if (notifOpen && notifPopoverRef.current) {
+        gsap.killTweensOf(notifPopoverRef.current);
         gsap.fromTo(
           notifPopoverRef.current,
           { opacity: 0, y: -6, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out' }
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: 0.2,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
         );
       }
     },
@@ -102,10 +118,18 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
     profilePopoverRef,
     () => {
       if (profileOpen && profilePopoverRef.current) {
+        gsap.killTweensOf(profilePopoverRef.current);
         gsap.fromTo(
           profilePopoverRef.current,
           { opacity: 0, y: -6, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out' }
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: 0.2,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
         );
       }
     },

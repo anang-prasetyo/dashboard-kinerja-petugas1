@@ -67,22 +67,39 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
   useGsapScope(
     cardRef,
     () => {
-      gsap.from('[data-gsap-fade]', {
-        opacity: 0,
-        y: 10,
-        duration: 0.4,
-        stagger: 0.05,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
-      gsap.from('[data-gsap-heatcell]', {
-        opacity: 0,
-        scale: 0.65,
-        duration: 0.35,
-        stagger: 0.025,
-        ease: 'back.out(1.4)',
-        clearProps: 'transform',
-      });
+      const fadeEls = cardRef.current?.querySelectorAll('[data-gsap-fade]');
+      if (fadeEls && fadeEls.length > 0) {
+        gsap.killTweensOf(fadeEls);
+        gsap.fromTo(
+          fadeEls,
+          { opacity: 0, y: 10 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.38,
+            stagger: 0.05,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
+
+      const heatCells = cardRef.current?.querySelectorAll('[data-gsap-heatcell]');
+      if (heatCells && heatCells.length > 0) {
+        gsap.killTweensOf(heatCells);
+        gsap.fromTo(
+          heatCells,
+          { opacity: 0, scale: 0.6 },
+          {
+            opacity: 1,
+            scale: 1,
+            duration: 0.34,
+            stagger: 0.02,
+            ease: 'back.out(1.4)',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
     [employee.id, showHeatmapMatrix]
   );
@@ -108,6 +125,7 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
       setShowPointsMode((prev) => !prev);
       return;
     }
+    gsap.killTweensOf(kpiValueRef.current);
     gsap.to(kpiValueRef.current, {
       opacity: 0,
       y: -4,
@@ -119,7 +137,13 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
           gsap.fromTo(
             kpiValueRef.current,
             { opacity: 0, y: 5 },
-            { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.22,
+              ease: 'power2.out',
+              clearProps: 'opacity,transform',
+            }
           );
         }
       },
@@ -132,6 +156,7 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
       onPeriodChange(opt);
       return;
     }
+    gsap.killTweensOf(kpiValueRef.current);
     gsap.to(kpiValueRef.current, {
       opacity: 0,
       y: -4,
@@ -143,7 +168,13 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
           gsap.fromTo(
             kpiValueRef.current,
             { opacity: 0, y: 5 },
-            { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.22,
+              ease: 'power2.out',
+              clearProps: 'opacity,transform',
+            }
           );
         }
       },
@@ -249,14 +280,18 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
                 <div key={colIdx} className="flex flex-col gap-1.5">
                   {col.map((cell, rowIdx) => (
                     <button
-                      data-gsap-heatcell
                       key={`${colIdx}-${rowIdx}`}
                       type="button"
                       onMouseEnter={() => setHoveredBlock({ day: cell.day, score: cell.score })}
                       onMouseLeave={() => setHoveredBlock(null)}
                       aria-label={`${cell.day}: capaian ${cell.score}%`}
-                      className={`w-3.5 h-3.5 rounded-[4px] ${BLOCK_COLORS[cell.level]} transition-transform duration-150 hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1470FF]`}
-                    />
+                      className="w-3.5 h-3.5 rounded-[4px] transition-transform duration-150 hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1470FF]"
+                    >
+                      <span
+                        data-gsap-heatcell
+                        className={`block w-full h-full rounded-[4px] ${BLOCK_COLORS[cell.level]}`}
+                      />
+                    </button>
                   ))}
                 </div>
               ))}

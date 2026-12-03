@@ -24,23 +24,40 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
   useGsapScope(
     cardRef,
     () => {
-      gsap.from('[data-gsap-chart-text]', {
-        opacity: 0,
-        y: 8,
-        duration: 0.38,
-        stagger: 0.045,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
-      gsap.from('[data-gsap-chart-bar]', {
-        opacity: 0,
-        scaleY: 0.08,
-        transformOrigin: 'bottom center',
-        duration: 0.52,
-        stagger: 0.06,
-        ease: 'power3.out',
-        clearProps: 'transform',
-      });
+      const textEls = cardRef.current?.querySelectorAll('[data-gsap-chart-text]');
+      if (textEls && textEls.length > 0) {
+        gsap.killTweensOf(textEls);
+        gsap.fromTo(
+          textEls,
+          { opacity: 0, y: 8 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.36,
+            stagger: 0.045,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
+
+      const barEls = cardRef.current?.querySelectorAll('[data-gsap-chart-bar]');
+      if (barEls && barEls.length > 0) {
+        gsap.killTweensOf(barEls);
+        gsap.fromTo(
+          barEls,
+          { opacity: 0, scaleY: 0.06 },
+          {
+            opacity: 1,
+            scaleY: 1,
+            transformOrigin: 'bottom center',
+            duration: 0.48,
+            stagger: 0.06,
+            ease: 'power3.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
     [employee.id, timeframe]
   );
@@ -52,16 +69,16 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
       return;
     }
 
-    gsap.to(chartContainerRef.current, {
+    const container = chartContainerRef.current;
+    gsap.killTweensOf(container);
+    gsap.to(container, {
       opacity: 0,
       y: 6,
-      duration: 0.16,
+      duration: 0.15,
       ease: 'power2.in',
       onComplete: () => {
+        gsap.set(container, { clearProps: 'opacity,transform' });
         setTimeframe(opt);
-        if (chartContainerRef.current) {
-          gsap.set(chartContainerRef.current, { opacity: 1, y: 0 });
-        }
       },
     });
   };
@@ -184,8 +201,8 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
                   <div
                     data-gsap-chart-bar
                     style={{ height: `${barHeightPct}%` }}
-                    className={`w-full rounded-t-[6px] overflow-hidden relative transition-all duration-200 ${
-                      isHovered ? 'brightness-95 scale-[1.01]' : ''
+                    className={`w-full rounded-t-[6px] overflow-hidden relative transition-[filter] duration-150 ${
+                      isHovered ? 'brightness-95' : ''
                     }`}
                   >
                     {/* Top Hatched / Solid Section */}

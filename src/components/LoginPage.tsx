@@ -41,22 +41,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   useGsapScope(
     containerRef,
     () => {
-      gsap.from('[data-gsap-login-card]', {
-        opacity: 0,
-        y: 16,
-        duration: 0.45,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
-      gsap.from('[data-gsap-login-item]', {
-        opacity: 0,
-        y: 10,
-        duration: 0.38,
-        stagger: 0.05,
-        delay: 0.08,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
+      const items = containerRef.current?.querySelectorAll('[data-gsap-login-item]');
+      if (items && items.length > 0) {
+        gsap.killTweensOf(items);
+        gsap.fromTo(
+          items,
+          { opacity: 0, y: 12 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.36,
+            stagger: 0.045,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
     []
   );
@@ -67,7 +67,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     animateFadeOut(
       containerRef.current?.querySelector('[data-gsap-login-card]') ?? containerRef.current,
       () => onLogin(emp),
-      { duration: 0.22, y: -8 }
+      { duration: 0.2, y: -6 }
     );
   };
 
@@ -227,7 +227,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     type="button"
                     disabled={isLeaving}
                     onClick={() => triggerLogin(user)}
-                    className={`w-full p-3 rounded-2xl border bg-white text-left flex items-center gap-3.5 transition-all duration-150 group ${accentClass}`}
+                    className={`w-full p-3 rounded-2xl border bg-white text-left flex items-center gap-3.5 transition-colors duration-150 group ${accentClass}`}
                   >
                     <img
                       src={user.avatarUrl}

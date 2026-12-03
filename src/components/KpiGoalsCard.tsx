@@ -37,27 +37,47 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
 
+  const goalIdsKey = goals.map((g) => g.id).join(',');
+
   useGsapScope(
     sectionRef,
     () => {
-      gsap.from('[data-gsap-goal-card]', {
-        opacity: 0,
-        y: 10,
-        duration: 0.38,
-        stagger: 0.06,
-        ease: 'power2.out',
-        clearProps: 'transform',
-      });
-      gsap.from('[data-gsap-goal-bar]', {
-        scaleX: 0,
-        transformOrigin: 'left center',
-        duration: 0.55,
-        stagger: 0.07,
-        ease: 'power3.out',
-        clearProps: 'transform',
-      });
+      const cards = sectionRef.current?.querySelectorAll('[data-gsap-goal-card]');
+      if (cards && cards.length > 0) {
+        gsap.killTweensOf(cards);
+        gsap.fromTo(
+          cards,
+          { opacity: 0, y: 10 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.36,
+            stagger: 0.06,
+            ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
+
+      const bars = sectionRef.current?.querySelectorAll('[data-gsap-goal-bar]');
+      if (bars && bars.length > 0) {
+        gsap.killTweensOf(bars);
+        gsap.fromTo(
+          bars,
+          { opacity: 0, scaleX: 0 },
+          {
+            opacity: 1,
+            scaleX: 1,
+            transformOrigin: 'left center',
+            duration: 0.5,
+            stagger: 0.07,
+            ease: 'power3.out',
+            clearProps: 'opacity,transform',
+          }
+        );
+      }
     },
-    [goals.length]
+    [goalIdsKey]
   );
 
   return (
@@ -161,7 +181,7 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
                   <div
                     data-gsap-goal-bar
                     style={{ width: `${pct}%` }}
-                    className="h-full rounded-full bg-diagonal-stripes-blue transition-all duration-300"
+                    className="h-full rounded-full bg-diagonal-stripes-blue transition-[width] duration-300"
                   />
                 </div>
               </div>
