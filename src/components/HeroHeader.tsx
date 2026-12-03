@@ -12,14 +12,23 @@ import {
   CheckCheck,
   ChevronDown,
   Check,
+  LogOut,
+  Shield,
 } from 'lucide-react';
-import { EmployeeProfile, NavTabId, NotificationItem } from '../types/dashboard';
-import { HERO_BACKDROP_PATH } from '../data/mockData';
+import {
+  EmployeeProfile,
+  NavTabId,
+  NotificationItem,
+  UserRole,
+} from '../types/dashboard';
+import { HERO_BACKDROP_PATH, ROLE_META } from '../data/mockData';
 
 interface HeroHeaderProps {
-  employees: EmployeeProfile[];
-  currentEmployee: EmployeeProfile;
-  onSelectEmployee: (employeeId: string) => void;
+  brandName: string;
+  loggedInUser: EmployeeProfile;
+  viewedEmployee: EmployeeProfile;
+  manageableEmployees: EmployeeProfile[];
+  onSelectViewedEmployee: (employeeId: string) => void;
   activeTab: NavTabId;
   onChangeTab: (tab: NavTabId) => void;
   searchQuery: string;
@@ -27,21 +36,15 @@ interface HeroHeaderProps {
   notifications: NotificationItem[];
   onMarkAllRead: () => void;
   onOpenSubmitModal: () => void;
+  onLogout: () => void;
 }
 
-const NAV_ITEMS: { id: NavTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'ringkasan', label: 'Ringkasan', icon: LayoutGrid },
-  { id: 'aktivitas', label: 'Log Aktivitas', icon: ClipboardList },
-  { id: 'kpi', label: 'Target & KPI', icon: Target },
-  { id: 'tim', label: 'Tim & Rekan', icon: Users },
-  { id: 'laporan', label: 'Laporan', icon: FileBarChart2 },
-  { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
-];
-
 export const HeroHeader: React.FC<HeroHeaderProps> = ({
-  employees,
-  currentEmployee,
-  onSelectEmployee,
+  brandName,
+  loggedInUser,
+  viewedEmployee,
+  manageableEmployees,
+  onSelectViewedEmployee,
   activeTab,
   onChangeTab,
   searchQuery,
@@ -49,6 +52,7 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
   notifications,
   onMarkAllRead,
   onOpenSubmitModal,
+  onLogout,
 }) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -56,6 +60,37 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
   const profileRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const userRole: UserRole = loggedInUser.userRole;
+  const roleInfo = ROLE_META[userRole];
+  const isInspectingOther = loggedInUser.id !== viewedEmployee.id;
+
+  const navItems: {
+    id: NavTabId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] =
+    userRole === 'general'
+      ? [
+          { id: 'ringkasan', label: 'Capaian Bulanan', icon: LayoutGrid },
+          { id: 'kpi', label: 'Hasil Performa', icon: Target },
+          { id: 'laporan', label: 'Laporan Saya', icon: FileBarChart2 },
+        ]
+      : [
+          { id: 'ringkasan', label: 'Ringkasan', icon: LayoutGrid },
+          { id: 'aktivitas', label: 'Log Aktivitas', icon: ClipboardList },
+          { id: 'kpi', label: 'Target & KPI', icon: Target },
+          {
+            id: 'tim',
+            label: userRole === 'admin' ? 'Tim & Organisasi' : 'Anggota Tim',
+            icon: Users,
+          },
+          { id: 'laporan', label: 'Laporan', icon: FileBarChart2 },
+          {
+            id: 'pengaturan',
+            label: userRole === 'admin' ? 'Kelola Sistem' : 'Pengaturan',
+            icon: Settings,
+          },
+        ];
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -88,7 +123,6 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
           referrerPolicy="no-referrer"
           className="absolute inset-y-0 right-0 w-full md:w-[68%] h-full object-cover object-center opacity-90"
         />
-        {/* Seamless obsidian-to-glass scrim ensuring AA+ contrast for text */}
         <div
           className="absolute inset-0"
           style={{
@@ -112,15 +146,10 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
           <button
             type="button"
             onClick={() => onChangeTab('ringkasan')}
-            className="flex items-center gap-2.5 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1470FF] rounded-lg py-1"
+            className="flex items-center gap-2.5 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA] rounded-lg py-1"
           >
-            <span className="w-9 h-9 rounded-full bg-[#1470FF] flex items-center justify-center shadow-[0_4px_16px_rgba(20,112,255,0.45)] transition-transform duration-150 group-hover:scale-105">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="w-5 h-5 text-white"
-                aria-hidden="true"
-              >
+            <span className="w-9 h-9 rounded-full bg-brand-accent flex items-center justify-center shadow-[0_4px_16px_rgba(20,112,255,0.45)] transition-transform duration-150 group-hover:scale-105">
+              <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 text-white" aria-hidden="true">
                 <path
                   d="M4 13.5L10.2 18L20 6"
                   stroke="currentColor"
@@ -137,14 +166,14 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
               </svg>
             </span>
             <span className="text-[17px] font-semibold tracking-tight text-white whitespace-nowrap shrink-0">
-              KinerjaKu
+              {brandName}
             </span>
           </button>
 
-          {/* Right Controls: Search + Notifications + Profile Switcher */}
+          {/* Right Controls: Search + Notifications + Profile Menu */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             {/* Search Pill */}
-            <div className="relative hidden sm:flex items-center w-[240px] md:w-[300px] lg:w-[330px]">
+            <div className="relative hidden sm:flex items-center w-[240px] md:w-[290px] lg:w-[320px]">
               <Search className="w-4 h-4 text-white/65 absolute left-3.5 pointer-events-none" />
               <input
                 type="text"
@@ -180,7 +209,7 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
               >
                 <Bell className="w-4 h-4 text-white" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1470FF] text-[10px] font-semibold text-white flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-accent text-[10px] font-semibold text-white flex items-center justify-center tabular-nums">
                     {unreadCount}
                   </span>
                 )}
@@ -193,7 +222,7 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
                     <button
                       type="button"
                       onClick={onMarkAllRead}
-                      className="text-xs font-medium text-[#1470FF] hover:text-[#0F5EE0] flex items-center gap-1"
+                      className="text-xs font-medium text-brand-accent hover:underline flex items-center gap-1"
                     >
                       <CheckCheck className="w-3.5 h-3.5" />
                       Tandai dibaca
@@ -217,26 +246,28 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
                       </div>
                     ))}
                   </div>
-                  <div className="px-4 py-2.5 bg-[#F9FAFB] border-t border-[#F1F3F5] flex justify-between items-center">
-                    <span className="text-[11px] text-[#6B7280]">
-                      Atasan: {currentEmployee.supervisorName}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNotifOpen(false);
-                        onOpenSubmitModal();
-                      }}
-                      className="text-xs font-semibold text-[#1470FF] hover:underline"
-                    >
-                      Kirim Laporan
-                    </button>
-                  </div>
+                  {userRole !== 'general' && (
+                    <div className="px-4 py-2.5 bg-[#F9FAFB] border-t border-[#F1F3F5] flex justify-between items-center">
+                      <span className="text-[11px] text-[#6B7280]">
+                        Atasan: {viewedEmployee.supervisorName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          onOpenSubmitModal();
+                        }}
+                        className="text-xs font-semibold text-brand-accent hover:underline"
+                      >
+                        Kirim Laporan
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Profile / Employee Switcher Dropdown */}
+            {/* Profile & Account Switcher Dropdown */}
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
@@ -244,69 +275,107 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
                   setProfileOpen((prev) => !prev);
                   setNotifOpen(false);
                 }}
-                aria-label="Pilih profil karyawan"
+                aria-label="Menu akun pengguna"
                 className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
               >
                 <img
-                  src={currentEmployee.avatarUrl}
-                  alt={currentEmployee.fullName}
+                  src={loggedInUser.avatarUrl}
+                  alt={loggedInUser.fullName}
                   referrerPolicy="no-referrer"
                   className="w-8 h-8 rounded-full object-cover bg-[#1E293B]"
                 />
+                <span className="hidden md:inline text-xs font-medium text-white/90 whitespace-nowrap">
+                  {roleInfo.label}
+                </span>
                 <ChevronDown className="w-3.5 h-3.5 text-white/80 hidden sm:block" />
               </button>
 
               {profileOpen && (
                 <div className="absolute right-0 mt-2.5 w-72 rounded-2xl bg-white text-[#111318] shadow-xl border border-[#E5E7EB] overflow-hidden z-50">
                   <div className="px-4 py-3 border-b border-[#F1F3F5]">
-                    <p className="text-xs text-[#6B7280]">Ganti Simulasi Karyawan</p>
-                    <p className="text-sm font-semibold text-[#111318] mt-0.5">
-                      {currentEmployee.fullName}
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#111318] truncate">
+                        {loggedInUser.fullName}
+                      </p>
+                      <span className="text-[11px] font-semibold text-brand-accent">
+                        {roleInfo.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#6B7280] mt-0.5 truncate">
+                      {loggedInUser.email}
                     </p>
                   </div>
-                  <div className="py-1.5">
-                    {employees.map((emp) => {
-                      const active = emp.id === currentEmployee.id;
-                      return (
-                        <button
-                          key={emp.id}
-                          type="button"
-                          onClick={() => {
-                            onSelectEmployee(emp.id);
-                            setProfileOpen(false);
-                          }}
-                          className={`w-full px-4 py-2.5 flex items-center gap-3 text-left transition-colors ${
-                            active ? 'bg-[#F4F8FF]' : 'hover:bg-[#F9FAFB]'
-                          }`}
-                        >
-                          <img
-                            src={emp.avatarUrl}
-                            alt={emp.fullName}
-                            referrerPolicy="no-referrer"
-                            className="w-8 h-8 rounded-full object-cover shrink-0 bg-[#E5E7EB]"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-[#111318] truncate">
-                              {emp.fullName}
-                            </p>
-                            <p className="text-[11px] text-[#6B7280] truncate">{emp.role}</p>
-                          </div>
-                          {active && <Check className="w-4 h-4 text-[#1470FF] shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="border-t border-[#F1F3F5] p-2">
+
+                  {/* Admin / Superuser: Manageable Team Selector */}
+                  {manageableEmployees.length > 1 && (
+                    <div className="py-1.5 border-b border-[#F1F3F5]">
+                      <p className="px-4 py-1 text-[11px] font-medium text-[#6B7280]">
+                        {userRole === 'admin'
+                          ? 'Pantau Data Karyawan (Admin)'
+                          : 'Pantau Anggota Tim (Superuser)'}
+                      </p>
+                      <div className="max-h-52 overflow-y-auto">
+                        {manageableEmployees.map((emp) => {
+                          const active = emp.id === viewedEmployee.id;
+                          return (
+                            <button
+                              key={emp.id}
+                              type="button"
+                              onClick={() => {
+                                onSelectViewedEmployee(emp.id);
+                                setProfileOpen(false);
+                              }}
+                              className={`w-full px-4 py-2 flex items-center gap-3 text-left transition-colors ${
+                                active ? 'bg-[#F4F8FF]' : 'hover:bg-[#F9FAFB]'
+                              }`}
+                            >
+                              <img
+                                src={emp.avatarUrl}
+                                alt={emp.fullName}
+                                referrerPolicy="no-referrer"
+                                className="w-7 h-7 rounded-full object-cover shrink-0 bg-[#E5E7EB]"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-[#111318] truncate">
+                                  {emp.fullName}
+                                </p>
+                                <p className="text-[11px] text-[#6B7280] truncate">{emp.role}</p>
+                              </div>
+                              {active && <Check className="w-4 h-4 text-brand-accent shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="p-2 space-y-1">
+                    {userRole !== 'general' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeTab('pengaturan');
+                          setProfileOpen(false);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F3F4F6] text-left flex items-center gap-2"
+                      >
+                        <Settings className="w-3.5 h-3.5" />
+                        {userRole === 'admin'
+                          ? 'Kelola Sistem & Tampilan'
+                          : 'Pengaturan Profil'}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
-                        onChangeTab('pengaturan');
                         setProfileOpen(false);
+                        onLogout();
                       }}
-                      className="w-full px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F3F4F6] text-left flex items-center gap-2"
+                      className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] text-left flex items-center gap-2"
                     >
-                      <Settings className="w-3.5 h-3.5" />
-                      Pengaturan Profil & Target
+                      <LogOut className="w-3.5 h-3.5" />
+                      Keluar &amp; Ganti Level User
                     </button>
                   </div>
                 </div>
@@ -315,20 +384,37 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
           </div>
         </div>
 
-        {/* Date & Display Greeting */}
+        {/* Date, Role Metadata & Display Greeting */}
         <div className="mt-7 sm:mt-8 mb-6 sm:mb-7">
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-white/75 tracking-wide">
-            <span>Selasa, 1 Desember 2026</span>
+            <span>Rabu, 2 Desember 2026</span>
             <span aria-hidden="true">·</span>
-            <span>{currentEmployee.role}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular text-white/65">{currentEmployee.nip}</span>
-          </div>
-          <h1 className="mt-2 text-[28px] sm:text-[38px] font-medium tracking-tight leading-[1.15] text-white">
-            Selamat Pagi,{' '}
-            <span className="font-display-serif italic font-normal text-white">
-              {currentEmployee.firstName}
+            <span className="inline-flex items-center gap-1 text-white/95 font-medium">
+              <Shield className="w-3.5 h-3.5 text-[#93C5FD]" />
+              Akses {roleInfo.label}
             </span>
+            <span aria-hidden="true">·</span>
+            <span>{viewedEmployee.role}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-tabular text-white/65">{viewedEmployee.nip}</span>
+          </div>
+
+          <h1 className="mt-2 text-[28px] sm:text-[38px] font-medium tracking-tight leading-[1.15] text-white">
+            {isInspectingOther ? (
+              <>
+                Meninjau Kinerja,{' '}
+                <span className="font-display-serif italic font-normal text-white">
+                  {viewedEmployee.firstName}
+                </span>
+              </>
+            ) : (
+              <>
+                Selamat Pagi,{' '}
+                <span className="font-display-serif italic font-normal text-white">
+                  {loggedInUser.firstName}
+                </span>
+              </>
+            )}
           </h1>
         </div>
 
@@ -355,12 +441,12 @@ export const HeroHeader: React.FC<HeroHeaderProps> = ({
           )}
         </div>
 
-        {/* Horizontal Navigation Bar matching Reference */}
+        {/* Horizontal Navigation Bar filtered by UserRole */}
         <nav
           aria-label="Navigasi utama dashboard"
           className="flex items-center gap-2 sm:gap-5 overflow-x-auto no-scrollbar pb-1"
         >
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (

@@ -355,6 +355,7 @@ interface ActivityDetailModalProps {
   onClose: () => void;
   onUpdateStatus: (id: string, status: ActivityStatus) => void;
   onDelete: (id: string) => void;
+  readOnly?: boolean;
 }
 
 export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
@@ -362,6 +363,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
   onClose,
   onUpdateStatus,
   onDelete,
+  readOnly = false,
 }) => {
   if (!activity) return null;
 
@@ -374,7 +376,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
       <div className="bg-white rounded-[22px] w-full max-w-lg border border-[#E5E7EB] shadow-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-[#F1F3F5] flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-[#1470FF]">{activity.project}</p>
+            <p className="text-xs font-medium text-brand-accent">{activity.project}</p>
             <h3 className="text-base font-semibold text-[#111318] mt-0.5">{activity.title}</h3>
           </div>
           <button
@@ -418,38 +420,44 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             </p>
           </div>
 
-          <div>
-            <p className="text-xs font-semibold text-[#374151] mb-2">Ubah Status Kegiatan</p>
-            <div className="flex flex-wrap gap-2">
-              {(['Selesai', 'Proses', 'Direview'] as ActivityStatus[]).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => onUpdateStatus(activity.id, st)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                    activity.status === st
-                      ? 'bg-[#1470FF] border-[#1470FF] text-white'
-                      : 'bg-white border-[#E5E7EB] text-[#374151] hover:bg-[#F9FAFB]'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
+          {!readOnly && (
+            <div>
+              <p className="text-xs font-semibold text-[#374151] mb-2">Ubah Status Kegiatan</p>
+              <div className="flex flex-wrap gap-2">
+                {(['Selesai', 'Proses', 'Direview'] as ActivityStatus[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => onUpdateStatus(activity.id, st)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                      activity.status === st
+                        ? 'bg-brand-accent border-transparent text-white'
+                        : 'bg-white border-[#E5E7EB] text-[#374151] hover:bg-[#F9FAFB]'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="pt-3 border-t border-[#F1F3F5] flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => {
-                onDelete(activity.id);
-                onClose();
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#DC2626] hover:underline"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Hapus Catatan
-            </button>
+            {!readOnly ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete(activity.id);
+                  onClose();
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#DC2626] hover:underline"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Hapus Catatan
+              </button>
+            ) : (
+              <span className="text-xs text-[#6B7280]">Status: {activity.status}</span>
+            )}
 
             <button
               type="button"

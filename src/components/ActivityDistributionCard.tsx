@@ -88,7 +88,7 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-[#1470FF]">
+          <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
             <Clock className="w-[18px] h-[18px]" />
           </span>
           <h2 className="text-[15px] font-semibold text-[#111318]">Distribusi Aktivitas</h2>
@@ -98,7 +98,7 @@ export const ActivityDistributionCard: React.FC<ActivityDistributionCardProps> =
           <button
             type="button"
             onClick={() => onSelectCategory('Semua')}
-            className="text-xs font-medium text-[#1470FF] hover:underline whitespace-nowrap"
+            className="text-xs font-medium text-brand-accent hover:underline whitespace-nowrap"
           >
             Reset filter
           </button>

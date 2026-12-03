@@ -5,6 +5,9 @@
     --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-serif: "Playfair Display", Georgia, serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --brand-accent: #1470FF;
+    --brand-accent-hover: #0F5EE0;
+    --brand-accent-soft: #EFF6FF;
   }
 
   body {
@@ -27,9 +30,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Signature diagonal striped blue bar pattern matching reference */
+/* Signature diagonal striped accent bar pattern matching reference */
 .bg-diagonal-stripes-blue {
-  background-color: #1470FF;
+  background-color: var(--brand-accent, #1470FF);
   background-image: repeating-linear-gradient(
     -45deg,
     rgba(255, 255, 255, 0.28) 0px,
@@ -37,6 +40,16 @@
     transparent 2px,
     transparent 6px
   );
+}
+
+.bg-brand-accent {
+  background-color: var(--brand-accent, #1470FF);
+}
+.bg-brand-accent:hover {
+  background-color: var(--brand-accent-hover, #0F5EE0);
+}
+.text-brand-accent {
+  color: var(--brand-accent, #1470FF);
 }
 
 /* Subtle custom scrollbar for horizontal nav & tables */

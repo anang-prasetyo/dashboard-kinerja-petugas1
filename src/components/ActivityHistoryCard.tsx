@@ -31,6 +31,7 @@ interface ActivityHistoryCardProps {
   onOpenAddModal: () => void;
   maxRows?: number;
   onViewAll?: () => void;
+  readOnly?: boolean;
 }
 
 const ACTIVITY_ICONS: Record<ActivityEntry['iconKey'], { icon: React.ComponentType<{ className?: string }>; bg: string; fg: string }> = {
@@ -60,6 +61,7 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
   onOpenAddModal,
   maxRows,
   onViewAll,
+  readOnly = false,
 }) => {
   const [statusFilter, setStatusFilter] = useState<ActivityStatus | 'Semua'>('Semua');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -218,14 +220,16 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
             >
               Reset Filter
             </button>
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1470FF] text-white text-xs font-semibold hover:bg-[#0F5EE0]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Catat Kegiatan
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-brand-accent text-white text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Catat Kegiatan
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -263,7 +267,7 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
                           <IconComp className="w-4 h-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#111318] truncate max-w-[210px] sm:max-w-[250px] group-hover:text-[#1470FF] transition-colors">
+                          <p className="font-semibold text-[#111318] truncate max-w-[210px] sm:max-w-[250px] group-hover:text-brand-accent transition-colors">
                             {item.title}
                           </p>
                           <p className="text-[11px] text-[#6B7280] truncate">{item.project}</p>
@@ -319,7 +323,7 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
                             <Eye className="w-3.5 h-3.5 text-[#6B7280]" />
                             Lihat Detail
                           </button>
-                          {item.status !== 'Selesai' && (
+                          {!readOnly && item.status !== 'Selesai' && (
                             <button
                               type="button"
                               onClick={() => {
@@ -332,17 +336,19 @@ export const ActivityHistoryCard: React.FC<ActivityHistoryCardProps> = ({
                               Tandai Selesai
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteActivity(item.id);
-                              setOpenRowMenuId(null);
-                            }}
-                            className="w-full px-3 py-2 text-xs text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Hapus Catatan
-                          </button>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteActivity(item.id);
+                                setOpenRowMenuId(null);
+                              }}
+                              className="w-full px-3 py-2 text-xs text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Hapus Catatan
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>

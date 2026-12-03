@@ -1,20 +1,26 @@
-import React, { useState, useEffect } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { CheckCircle2, X, Megaphone, ArrowLeft, Info } from 'lucide-react';
 import {
   ActivityCategory,
   ActivityEntry,
   ActivityStatus,
+  AppAppearanceConfig,
   EmployeeProfile,
   KpiGoal,
   NavTabId,
   NotificationItem,
   PeriodScope,
+  ReportApprovalStatus,
+  UserRole,
 } from './types/dashboard';
 import {
+  ACCENT_THEMES,
+  DEFAULT_APPEARANCE,
   INITIAL_EMPLOYEES,
   INITIAL_NOTIFICATIONS,
-  TEAM_PEER_SUMMARIES,
+  ROLE_META,
 } from './data/mockData';
+import { LoginPage } from './components/LoginPage';
 import { HeroHeader } from './components/HeroHeader';
 import { AchievementCard } from './components/AchievementCard';
 import { ActivityDistributionCard } from './components/ActivityDistributionCard';
@@ -35,14 +41,16 @@ import {
   TeamView,
 } from './components/SubViews';
 
-const STORAGE_KEY = 'kinerjaku_employees_v1';
+const STORAGE_EMPLOYEES_KEY = 'kinerjaku_employees_v2';
+const STORAGE_APPEARANCE_KEY = 'kinerjaku_appearance_v1';
+const STORAGE_SESSION_KEY = 'kinerjaku_session_uid_v1';
 
 type FooterInfoTopic = 'panduan' | 'privasi' | 'bantuan' | null;
 
 export default function App() {
   const [employees, setEmployees] = useState<EmployeeProfile[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(STORAGE_EMPLOYEES_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as EmployeeProfile[];
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -53,9 +61,29 @@ export default function App() {
     return INITIAL_EMPLOYEES;
   });
 
-  const [currentEmpId, setCurrentEmpId] = useState<string>(employees[0].id);
+  const [appearance, setAppearance] = useState<AppAppearanceConfig>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_APPEARANCE_KEY);
+      if (saved) {
+        return { ...DEFAULT_APPEARANCE, ...JSON.parse(saved) };
+      }
+    } catch {
+      // fallback
+    }
+    return DEFAULT_APPEARANCE;
+  });
+
+  const [loggedInUserId, setLoggedInUserId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(STORAGE_SESSION_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const [viewedEmployeeId, setViewedEmployeeId] = useState<string>(employees[0].id);
   const [activeTab, setActiveTab] = useState<NavTabId>('ringkasan');
-  const [period, setPeriod] = useState<PeriodScope>('Hari Ini');
+  const [period, setPeriod] = useState<PeriodScope>('Bulan Ini');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ActivityCategory | 'Semua'>('Semua');
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
@@ -69,14 +97,63 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(employees));
+      localStorage.setItem(STORAGE_EMPLOYEES_KEY, JSON.stringify(employees));
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
   }, [employees]);
 
-  const currentEmployee =
-    employees.find((emp) => emp.id === currentEmpId) ?? employees[0];
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_APPEARANCE_KEY, JSON.stringify(appearance));
+    } catch {
+      // ignore storage errors
+    }
+  }, [appearance]);
+
+  const loggedInUser = useMemo(
+    () => employees.find((e) => e.id === loggedInUserId) ?? null,
+    [employees, loggedInUserId]
+  );
+
+  // Sync viewed employee based on role boundaries
+  const manageableEmployees = useMemo(() => {
+    if (!loggedInUser) return [];
+    if (loggedInUser.userRole === 'admin') return employees;
+    if (loggedInUser.userRole === 'superuser') {
+      return [
+        loggedInUser,
+        ...employees.filter((e) => e.supervisorId === loggedInUser.id),
+      ];
+    }
+    return [loggedInUser];
+  }, [employees, loggedInUser]);
+
+  const teamMembers = useMemo(() => {
+    if (!loggedInUser) return [];
+    if (loggedInUser.userRole === 'admin') {
+      return employees.filter((e) => e.id !== loggedInUser.id);
+    }
+    if (loggedInUser.userRole === 'superuser') {
+      return employees.filter((e) => e.supervisorId === loggedInUser.id);
+    }
+    return [];
+  }, [employees, loggedInUser]);
+
+  const viewedEmployee = useMemo(() => {
+    if (!loggedInUser) return employees[0];
+    if (loggedInUser.userRole === 'general') return loggedInUser;
+    return (
+      manageableEmployees.find((e) => e.id === viewedEmployeeId) ?? loggedInUser
+    );
+  }, [loggedInUser, manageableEmployees, viewedEmployeeId, employees]);
+
+  const activeAccent = ACCENT_THEMES[appearance.accentTheme] ?? ACCENT_THEMES.cobalt;
+  const rootThemeStyle = {
+    '--brand-accent': activeAccent.primary,
+    '--brand-accent-hover': activeAccent.hover,
+    '--brand-accent-soft': activeAccent.softBg,
+  } as React.CSSProperties;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -85,18 +162,62 @@ export default function App() {
     }, 3200);
   };
 
-  const updateCurrentEmployee = (updater: (emp: EmployeeProfile) => EmployeeProfile) => {
+  const handleLogin = (emp: EmployeeProfile) => {
+    setLoggedInUserId(emp.id);
+    setViewedEmployeeId(emp.id);
+    setActiveTab('ringkasan');
+    setPeriod(emp.userRole === 'general' ? 'Bulan Ini' : 'Hari Ini');
+    setSearchQuery('');
+    setSelectedCategory('Semua');
+    try {
+      sessionStorage.setItem(STORAGE_SESSION_KEY, emp.id);
+    } catch {
+      // ignore
+    }
+    showToast(`Masuk sebagai ${emp.fullName} (${ROLE_META[emp.userRole].label}).`);
+  };
+
+  const handleLogout = () => {
+    setLoggedInUserId(null);
+    setActiveTab('ringkasan');
+    try {
+      sessionStorage.removeItem(STORAGE_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  // If not logged in, render LoginPage with the 3 level shortcut buttons
+  if (!loggedInUser) {
+    return (
+      <div style={rootThemeStyle}>
+        <LoginPage
+          brandName={appearance.brandName}
+          employees={employees}
+          onLogin={handleLogin}
+        />
+      </div>
+    );
+  }
+
+  const isGeneralUser = loggedInUser.userRole === 'general';
+  const isInspectingTeamMember =
+    !isGeneralUser && loggedInUser.id !== viewedEmployee.id;
+
+  const updateViewedEmployee = (updater: (emp: EmployeeProfile) => EmployeeProfile) => {
+    if (isGeneralUser) return;
     setEmployees((prev) =>
-      prev.map((emp) => (emp.id === currentEmployee.id ? updater(emp) : emp))
+      prev.map((emp) => (emp.id === viewedEmployee.id ? updater(emp) : emp))
     );
   };
 
   const handleAddActivity = (entry: Omit<ActivityEntry, 'id'>) => {
+    if (isGeneralUser) return;
     const newEntry: ActivityEntry = {
       ...entry,
       id: `act-${Date.now()}`,
     };
-    updateCurrentEmployee((emp) => ({
+    updateViewedEmployee((emp) => ({
       ...emp,
       activities: [newEntry, ...emp.activities],
     }));
@@ -104,7 +225,8 @@ export default function App() {
   };
 
   const handleToggleActivityStatus = (activityId: string, nextStatus: ActivityStatus) => {
-    updateCurrentEmployee((emp) => ({
+    if (isGeneralUser) return;
+    updateViewedEmployee((emp) => ({
       ...emp,
       activities: emp.activities.map((a) =>
         a.id === activityId ? { ...a, status: nextStatus } : a
@@ -117,7 +239,8 @@ export default function App() {
   };
 
   const handleDeleteActivity = (activityId: string) => {
-    updateCurrentEmployee((emp) => ({
+    if (isGeneralUser) return;
+    updateViewedEmployee((emp) => ({
       ...emp,
       activities: emp.activities.filter((a) => a.id !== activityId),
     }));
@@ -125,7 +248,8 @@ export default function App() {
   };
 
   const handleIncrementGoal = (goalId: string) => {
-    updateCurrentEmployee((emp) => ({
+    if (isGeneralUser) return;
+    updateViewedEmployee((emp) => ({
       ...emp,
       goals: emp.goals.map((g) =>
         g.id === goalId ? { ...g, current: Math.min(g.target, g.current + 1) } : g
@@ -135,11 +259,12 @@ export default function App() {
   };
 
   const handleAddGoal = (goal: Omit<KpiGoal, 'id'>) => {
+    if (isGeneralUser) return;
     const newGoal: KpiGoal = {
       ...goal,
       id: `goal-${Date.now()}`,
     };
-    updateCurrentEmployee((emp) => ({
+    updateViewedEmployee((emp) => ({
       ...emp,
       goals: [...emp.goals, newGoal],
     }));
@@ -147,12 +272,42 @@ export default function App() {
   };
 
   const handleConfirmSubmitReport = () => {
-    const nowLabel = '1 Des 2026, 17:45 WIB';
-    updateCurrentEmployee((emp) => ({
+    if (isGeneralUser) return;
+    const nowLabel = '2 Des 2026, 17:45 WIB';
+    updateViewedEmployee((emp) => ({
       ...emp,
       lastSubmittedAt: nowLabel,
+      approvalStatus: 'Menunggu Persetujuan',
     }));
-    showToast(`Laporan harian dikirim ke ${currentEmployee.supervisorName}.`);
+    showToast(`Laporan dikirim ke ${viewedEmployee.supervisorName}.`);
+  };
+
+  const handleUpdateApproval = (
+    employeeId: string,
+    status: ReportApprovalStatus,
+    feedback?: string
+  ) => {
+    if (isGeneralUser) return;
+    setEmployees((prev) =>
+      prev.map((emp) =>
+        emp.id === employeeId
+          ? {
+              ...emp,
+              approvalStatus: status,
+              supervisorFeedback: feedback ?? emp.supervisorFeedback,
+            }
+          : emp
+      )
+    );
+    showToast(`Status laporan diperbarui menjadi ${status}.`);
+  };
+
+  const handleUpdateUserRole = (employeeId: string, role: UserRole) => {
+    if (loggedInUser.userRole !== 'admin') return;
+    setEmployees((prev) =>
+      prev.map((emp) => (emp.id === employeeId ? { ...emp, userRole: role } : emp))
+    );
+    showToast(`Level akses pengguna diperbarui menjadi ${ROLE_META[role].label}.`);
   };
 
   const handleExportCsv = () => {
@@ -168,9 +323,9 @@ export default function App() {
       'Output Capaian',
       'Status',
     ];
-    const rows = currentEmployee.activities.map((a) => [
-      currentEmployee.fullName,
-      currentEmployee.nip,
+    const rows = viewedEmployee.activities.map((a) => [
+      viewedEmployee.fullName,
+      viewedEmployee.nip,
       a.dateLabel,
       a.timeRange,
       `"${a.title.replace(/"/g, '""')}"`,
@@ -185,7 +340,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `laporan-kegiatan-${currentEmployee.firstName.toLowerCase()}-2026-12-01.csv`;
+    link.download = `laporan-kegiatan-${viewedEmployee.firstName.toLowerCase()}-2026-12.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -195,15 +350,18 @@ export default function App() {
 
   const handleResetDemoData = () => {
     setEmployees(INITIAL_EMPLOYEES);
-    setCurrentEmpId(INITIAL_EMPLOYEES[0].id);
+    setAppearance(DEFAULT_APPEARANCE);
+    setViewedEmployeeId(loggedInUser.id);
     setSelectedCategory('Semua');
     setSearchQuery('');
-    localStorage.removeItem(STORAGE_KEY);
-    showToast('Data simulasi karyawan telah dipulihkan ke kondisi awal.');
+    localStorage.removeItem(STORAGE_EMPLOYEES_KEY);
+    localStorage.removeItem(STORAGE_APPEARANCE_KEY);
+    showToast('Data simulasi dan tampilan telah dipulihkan ke awal.');
   };
 
   const handleUpdateProfile = (updates: Partial<EmployeeProfile>) => {
-    updateCurrentEmployee((emp) => ({
+    if (isGeneralUser) return;
+    updateViewedEmployee((emp) => ({
       ...emp,
       ...updates,
     }));
@@ -214,89 +372,171 @@ export default function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
+  // Guard activeTab for General user
+  const safeTab: NavTabId =
+    isGeneralUser && !['ringkasan', 'kpi', 'laporan'].includes(activeTab)
+      ? 'ringkasan'
+      : activeTab;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F2F4F7] text-[#111318]">
+    <div style={rootThemeStyle} className="min-h-screen flex flex-col bg-[#F2F4F7] text-[#111318]">
       <HeroHeader
-        employees={employees}
-        currentEmployee={currentEmployee}
-        onSelectEmployee={(id) => {
-          setCurrentEmpId(id);
+        brandName={appearance.brandName}
+        loggedInUser={loggedInUser}
+        viewedEmployee={viewedEmployee}
+        manageableEmployees={manageableEmployees}
+        onSelectViewedEmployee={(id) => {
+          setViewedEmployeeId(id);
           setSelectedCategory('Semua');
           setSearchQuery('');
         }}
-        activeTab={activeTab}
+        activeTab={safeTab}
         onChangeTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         notifications={notifications}
         onMarkAllRead={handleMarkAllRead}
         onOpenSubmitModal={() => setSubmitModalOpen(true)}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-8 py-6">
-        {activeTab === 'ringkasan' && (
+      <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-8 py-6 space-y-5">
+        {/* Announcement Banner (Admin-controlled) */}
+        {appearance.showAnnouncement && appearance.announcementText.trim() && (
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] px-4 py-3 flex items-center gap-3 text-xs text-[#374151] no-print">
+            <span className="w-7 h-7 rounded-lg bg-[#EFF6FF] text-brand-accent flex items-center justify-center shrink-0">
+              <Megaphone className="w-3.5 h-3.5" />
+            </span>
+            <p className="flex-1 leading-snug">{appearance.announcementText}</p>
+          </div>
+        )}
+
+        {/* Inspecting Team Member Context Banner (for Admin/Superuser) */}
+        {isInspectingTeamMember && (
+          <div className="rounded-2xl bg-[#111318] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
+            <div>
+              Sedang meninjau &amp; mengelola data kinerja{' '}
+              <span className="font-semibold">{viewedEmployee.fullName}</span> (
+              {viewedEmployee.role} · {viewedEmployee.approvalStatus})
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewedEmployeeId(loggedInUser.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Kembali ke Profil Saya
+            </button>
+          </div>
+        )}
+
+        {/* General User Scope Banner */}
+        {isGeneralUser && safeTab === 'ringkasan' && (
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5563]">
+            <div className="flex items-center gap-2">
+              <Info className="w-4 h-4 text-brand-accent shrink-0" />
+              <span>
+                Mode <span className="font-semibold text-[#111318]">User / General</span>:
+                Menampilkan ringkasan capaian bulanan dan hasil performa pribadi Anda (
+                {viewedEmployee.fullName}).
+              </span>
+            </div>
+            <span className="font-medium text-[#111318]">
+              Status Laporan Bulan Ini: {viewedEmployee.approvalStatus}
+            </span>
+          </div>
+        )}
+
+        {safeTab === 'ringkasan' && (
           <div className="space-y-5">
-            {/* Top Bento Split: Left (Achievement + Distribution) / Right (Productivity Chart) */}
+            {/* Top Bento Split */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               <div className="lg:col-span-5 flex flex-col gap-5">
                 <AchievementCard
-                  employee={currentEmployee}
+                  employee={viewedEmployee}
                   period={period}
                   onPeriodChange={setPeriod}
                   onOpenAddModal={() => setAddModalOpen(true)}
                   onOpenSubmitModal={() => setSubmitModalOpen(true)}
                   onExportCsv={handleExportCsv}
                   onOpenReportTab={() => setActiveTab('laporan')}
-                  onResetDemoData={handleResetDemoData}
+                  onResetDemoData={
+                    loggedInUser.userRole === 'admin' ? handleResetDemoData : undefined
+                  }
+                  readOnly={isGeneralUser}
+                  lockedMonthlyOnly={isGeneralUser}
+                  showHeatmapMatrix={appearance.widgets.heatmapMatrix}
                 />
 
-                <ActivityDistributionCard
-                  activities={currentEmployee.activities}
-                  dailyTargetMinutes={currentEmployee.dailyTargetMinutes}
-                  selectedCategory={selectedCategory}
-                  onSelectCategory={setSelectedCategory}
-                />
+                {appearance.widgets.distributionCard && (
+                  <ActivityDistributionCard
+                    activities={viewedEmployee.activities}
+                    dailyTargetMinutes={viewedEmployee.dailyTargetMinutes}
+                    selectedCategory={selectedCategory}
+                    onSelectCategory={setSelectedCategory}
+                  />
+                )}
               </div>
 
-              <div className="lg:col-span-7">
-                <ProductivityOverviewCard employee={currentEmployee} />
-              </div>
+              {appearance.widgets.productivityChart && (
+                <div className="lg:col-span-7">
+                  <ProductivityOverviewCard employee={viewedEmployee} />
+                </div>
+              )}
             </div>
 
-            {/* Bottom Bento Split: Left (Activity History Table) / Right (KPI Goals) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-8">
-                <ActivityHistoryCard
-                  activities={currentEmployee.activities}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  selectedCategory={selectedCategory}
-                  onSelectCategory={setSelectedCategory}
-                  onSelectActivity={setSelectedActivity}
-                  onToggleStatus={handleToggleActivityStatus}
-                  onDeleteActivity={handleDeleteActivity}
-                  onOpenAddModal={() => setAddModalOpen(true)}
-                  maxRows={5}
-                  onViewAll={() => setActiveTab('aktivitas')}
-                />
-              </div>
+            {/* Bottom Bento Split */}
+            {(appearance.widgets.activityTable || appearance.widgets.kpiGoals) && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {appearance.widgets.activityTable && (
+                  <div
+                    className={
+                      appearance.widgets.kpiGoals ? 'lg:col-span-8' : 'lg:col-span-12'
+                    }
+                  >
+                    <ActivityHistoryCard
+                      activities={viewedEmployee.activities}
+                      searchQuery={searchQuery}
+                      onSearchChange={setSearchQuery}
+                      selectedCategory={selectedCategory}
+                      onSelectCategory={setSelectedCategory}
+                      onSelectActivity={setSelectedActivity}
+                      onToggleStatus={handleToggleActivityStatus}
+                      onDeleteActivity={handleDeleteActivity}
+                      onOpenAddModal={() => setAddModalOpen(true)}
+                      maxRows={5}
+                      onViewAll={
+                        isGeneralUser ? undefined : () => setActiveTab('aktivitas')
+                      }
+                      readOnly={isGeneralUser}
+                    />
+                  </div>
+                )}
 
-              <div className="lg:col-span-4">
-                <KpiGoalsCard
-                  goals={currentEmployee.goals}
-                  onIncrementGoal={handleIncrementGoal}
-                  onOpenAddGoalModal={() => setAddGoalModalOpen(true)}
-                  onViewAllKpi={() => setActiveTab('kpi')}
-                />
+                {appearance.widgets.kpiGoals && (
+                  <div
+                    className={
+                      appearance.widgets.activityTable ? 'lg:col-span-4' : 'lg:col-span-12'
+                    }
+                  >
+                    <KpiGoalsCard
+                      goals={viewedEmployee.goals}
+                      onIncrementGoal={handleIncrementGoal}
+                      onOpenAddGoalModal={() => setAddGoalModalOpen(true)}
+                      onViewAllKpi={() => setActiveTab('kpi')}
+                      readOnly={isGeneralUser}
+                    />
+                  </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
         )}
 
-        {activeTab === 'aktivitas' && (
+        {safeTab === 'aktivitas' && !isGeneralUser && (
           <ActivityLogFullView
-            activities={currentEmployee.activities}
+            activities={viewedEmployee.activities}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             selectedCategory={selectedCategory}
@@ -305,40 +545,50 @@ export default function App() {
             onToggleStatus={handleToggleActivityStatus}
             onDeleteActivity={handleDeleteActivity}
             onOpenAddModal={() => setAddModalOpen(true)}
+            readOnly={isGeneralUser}
           />
         )}
 
-        {activeTab === 'kpi' && (
+        {safeTab === 'kpi' && (
           <KpiFullView
-            employee={currentEmployee}
+            employee={viewedEmployee}
             onIncrementGoal={handleIncrementGoal}
             onOpenAddGoalModal={() => setAddGoalModalOpen(true)}
+            readOnly={isGeneralUser}
           />
         )}
 
-        {activeTab === 'tim' && (
+        {safeTab === 'tim' && !isGeneralUser && (
           <TeamView
-            peers={TEAM_PEER_SUMMARIES}
-            currentEmployeeId={currentEmployee.id}
-            onSwitchEmployee={(id) => {
-              setCurrentEmpId(id);
+            loggedInUser={loggedInUser}
+            teamMembers={teamMembers}
+            viewedEmployeeId={viewedEmployee.id}
+            onInspectEmployee={(id) => {
+              setViewedEmployeeId(id);
               setActiveTab('ringkasan');
-              showToast('Beralih ke tampilan dashboard rekan kerja.');
+              showToast('Membuka dashboard kinerja anggota tim.');
             }}
+            onUpdateApproval={handleUpdateApproval}
           />
         )}
 
-        {activeTab === 'laporan' && (
+        {safeTab === 'laporan' && (
           <OfficialReportView
-            employee={currentEmployee}
+            employee={viewedEmployee}
             onExportCsv={handleExportCsv}
             onOpenSubmitModal={() => setSubmitModalOpen(true)}
+            readOnly={isGeneralUser}
           />
         )}
 
-        {activeTab === 'pengaturan' && (
+        {safeTab === 'pengaturan' && !isGeneralUser && (
           <SettingsView
-            employee={currentEmployee}
+            loggedInUser={loggedInUser}
+            viewedEmployee={viewedEmployee}
+            allEmployees={employees}
+            appearance={appearance}
+            onUpdateAppearance={setAppearance}
+            onUpdateUserRole={handleUpdateUserRole}
             onUpdateProfile={handleUpdateProfile}
             onResetAll={handleResetDemoData}
           />
@@ -349,8 +599,8 @@ export default function App() {
       <footer className="max-w-[1400px] w-full mx-auto px-5 sm:px-8 py-6 border-t border-[#E5E7EB] mt-4 no-print">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#6B7280]">
           <p>
-            © 2026 <span className="font-semibold text-[#111318]">KinerjaKu</span> · Portal Laporan
-            Kegiatan &amp; Capaian Harian Karyawan
+            © 2026 <span className="font-semibold text-[#111318]">{appearance.brandName}</span> ·
+            Portal Laporan Kegiatan &amp; Capaian Harian Karyawan
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <button
@@ -388,7 +638,7 @@ export default function App() {
       <SubmitReportModal
         open={submitModalOpen}
         onClose={() => setSubmitModalOpen(false)}
-        employee={currentEmployee}
+        employee={viewedEmployee}
         onConfirmSubmit={handleConfirmSubmitReport}
       />
 
@@ -397,6 +647,7 @@ export default function App() {
         onClose={() => setSelectedActivity(null)}
         onUpdateStatus={handleToggleActivityStatus}
         onDelete={handleDeleteActivity}
+        readOnly={isGeneralUser}
       />
 
       <AddGoalModal
@@ -416,7 +667,7 @@ export default function App() {
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-[#111318]">
                 {footerModal === 'panduan'
-                  ? 'Panduan Pengisian Laporan Harian'
+                  ? 'Panduan Hak Akses & Pelaporan'
                   : footerModal === 'privasi'
                     ? 'Kebijakan Privasi & Penyimpanan Lokal'
                     : 'Pusat Bantuan HR & Evaluasi'}
@@ -431,10 +682,10 @@ export default function App() {
             </div>
             <p className="text-xs sm:text-sm text-[#4B5563] leading-relaxed">
               {footerModal === 'panduan'
-                ? 'Catat setiap aktivitas kerja harian lengkap dengan proyek, durasi menit, serta hasil output terukur. Gunakan tombol Kirim Laporan sebelum pukul 18:00 WIB agar atasan langsung dapat melakukan verifikasi tepat waktu.'
+                ? 'Admin mengelola seluruh fitur dan tampilan portal. Superuser dapat memantau serta menyetujui laporan anggota timnya. User General hanya melihat ringkasan capaian bulanan dan hasil performa miliknya sendiri.'
                 : footerModal === 'privasi'
-                  ? 'Pada mode pratinjau publik ini, seluruh perubahan aktivitas dan profil karyawan disimpan secara lokal di peramban (localStorage) perangkat Anda tanpa mengirim data pribadi ke server eksternal.'
-                  : 'Jika terdapat ketidaksesuaian target KPI, perubahan divisi, atau kendala persetujuan atasan, silakan hubungi tim People Operations internal melalui kanal resmi perusahaan.'}
+                  ? 'Pada mode pratinjau publik ini, seluruh perubahan aktivitas, tema tampilan, dan hak akses disimpan secara lokal di peramban (localStorage) perangkat Anda.'
+                  : 'Jika terdapat ketidaksesuaian target KPI, perubahan divisi, atau kendala persetujuan atasan, silakan hubungi tim People Operations internal.'}
             </p>
             <div className="mt-5 flex justify-end">
               <button

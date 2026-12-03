@@ -12,6 +12,7 @@ import {
   Printer,
   RotateCcw,
   CheckCircle2,
+  FileBarChart2,
 } from 'lucide-react';
 import { EmployeeProfile, PeriodScope } from '../types/dashboard';
 
@@ -23,7 +24,10 @@ interface AchievementCardProps {
   onOpenSubmitModal: () => void;
   onExportCsv: () => void;
   onOpenReportTab: () => void;
-  onResetDemoData: () => void;
+  onResetDemoData?: () => void;
+  readOnly?: boolean;
+  lockedMonthlyOnly?: boolean;
+  showHeatmapMatrix?: boolean;
 }
 
 const PERIOD_OPTIONS: PeriodScope[] = ['Hari Ini', 'Minggu Ini', 'Bulan Ini'];
@@ -32,7 +36,7 @@ const BLOCK_COLORS: Record<1 | 2 | 3 | 4, string> = {
   1: 'bg-[#E2E8F0]',
   2: 'bg-[#D9F99D]',
   3: 'bg-[#93C5FD]',
-  4: 'bg-[#1470FF]',
+  4: 'bg-brand-accent',
 };
 
 export const AchievementCard: React.FC<AchievementCardProps> = ({
@@ -44,6 +48,9 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
   onExportCsv,
   onOpenReportTab,
   onResetDemoData,
+  readOnly = false,
+  lockedMonthlyOnly = false,
+  showHeatmapMatrix = true,
 }) => {
   const [showPointsMode, setShowPointsMode] = useState(false);
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
@@ -66,56 +73,66 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const currentMetric = employee.achievementRates[period];
+  const effectivePeriod: PeriodScope = lockedMonthlyOnly ? 'Bulan Ini' : period;
+  const currentMetric = employee.achievementRates[effectivePeriod];
 
   return (
     <section
-      aria-label="Ringkasan capaian harian"
+      aria-label={lockedMonthlyOnly ? 'Ringkasan capaian bulanan' : 'Ringkasan capaian harian'}
       className="bg-white rounded-[22px] p-5 sm:p-6 border border-[#E6E8EC] shadow-[0_2px_10px_rgba(17,19,24,0.03)]"
     >
       {/* Card Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-[#1470FF]">
+          <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
             <Award className="w-[18px] h-[18px]" />
           </span>
-          <h2 className="text-[15px] font-semibold text-[#111318]">Capaian Harian</h2>
+          <h2 className="text-[15px] font-semibold text-[#111318]">
+            {lockedMonthlyOnly ? 'Capaian Bulanan Pribadi' : 'Capaian Kinerja'}
+          </h2>
         </div>
 
-        {/* Period Dropdown mirroring USD v */}
-        <div className="relative" ref={periodRef}>
-          <button
-            type="button"
-            onClick={() => setPeriodMenuOpen((prev) => !prev)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F7F8FA] hover:bg-[#ECEEF2] border border-[#E5E7EB] text-xs font-medium text-[#111318] transition-colors whitespace-nowrap shrink-0"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#1470FF]" aria-hidden="true" />
-            <span>{period}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
-          </button>
+        {/* Period Dropdown or Locked Monthly Indicator */}
+        {lockedMonthlyOnly ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F7F8FA] border border-[#E5E7EB] text-xs font-medium text-[#111318] whitespace-nowrap shrink-0">
+            <span className="w-2 h-2 rounded-full bg-brand-accent" aria-hidden="true" />
+            <span>Bulan Ini</span>
+          </span>
+        ) : (
+          <div className="relative" ref={periodRef}>
+            <button
+              type="button"
+              onClick={() => setPeriodMenuOpen((prev) => !prev)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F7F8FA] hover:bg-[#ECEEF2] border border-[#E5E7EB] text-xs font-medium text-[#111318] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span className="w-2 h-2 rounded-full bg-brand-accent" aria-hidden="true" />
+              <span>{effectivePeriod}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
+            </button>
 
-          {periodMenuOpen && (
-            <div className="absolute right-0 mt-1.5 w-36 rounded-xl bg-white border border-[#E5E7EB] shadow-lg py-1 z-30">
-              {PERIOD_OPTIONS.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => {
-                    onPeriodChange(opt);
-                    setPeriodMenuOpen(false);
-                  }}
-                  className={`w-full px-3 py-2 text-left text-xs font-medium transition-colors ${
-                    opt === period
-                      ? 'bg-[#F4F8FF] text-[#1470FF] font-semibold'
-                      : 'text-[#374151] hover:bg-[#F9FAFB]'
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {periodMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-36 rounded-xl bg-white border border-[#E5E7EB] shadow-lg py-1 z-30">
+                {PERIOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      onPeriodChange(opt);
+                      setPeriodMenuOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 text-left text-xs font-medium transition-colors ${
+                      opt === effectivePeriod
+                        ? 'bg-[#F4F8FF] text-brand-accent font-semibold'
+                        : 'text-[#374151] hover:bg-[#F9FAFB]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Main KPI + Mini Pixel Matrix Grid */}
@@ -147,55 +164,70 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
           </div>
         </div>
 
-        {/* Pixel Activity Rhythm Matrix (matching reference right cluster) */}
-        <div className="relative hidden xs:flex sm:flex flex-col items-end shrink-0">
-          {hoveredBlock && (
-            <div className="mb-1.5 px-2 py-0.5 rounded bg-[#111318] text-white text-[10px] font-mono-tabular whitespace-nowrap">
-              {hoveredBlock.day}: {hoveredBlock.score}%
-            </div>
-          )}
-          <div className="flex items-end gap-1.5" aria-label="Matriks ritme capaian harian">
-            {employee.heatmapBlocks.map((col, colIdx) => (
-              <div key={colIdx} className="flex flex-col gap-1.5">
-                {col.map((cell, rowIdx) => (
-                  <button
-                    key={`${colIdx}-${rowIdx}`}
-                    type="button"
-                    onMouseEnter={() => setHoveredBlock({ day: cell.day, score: cell.score })}
-                    onMouseLeave={() => setHoveredBlock(null)}
-                    aria-label={`${cell.day}: capaian ${cell.score}%`}
-                    className={`w-3.5 h-3.5 rounded-[4px] ${BLOCK_COLORS[cell.level]} transition-transform duration-150 hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1470FF]`}
-                  />
-                ))}
+        {/* Pixel Activity Rhythm Matrix */}
+        {showHeatmapMatrix && (
+          <div className="relative hidden xs:flex sm:flex flex-col items-end shrink-0">
+            {hoveredBlock && (
+              <div className="mb-1.5 px-2 py-0.5 rounded bg-[#111318] text-white text-[10px] font-mono-tabular whitespace-nowrap">
+                {hoveredBlock.day}: {hoveredBlock.score}%
               </div>
-            ))}
+            )}
+            <div className="flex items-end gap-1.5" aria-label="Matriks ritme capaian">
+              {employee.heatmapBlocks.map((col, colIdx) => (
+                <div key={colIdx} className="flex flex-col gap-1.5">
+                  {col.map((cell, rowIdx) => (
+                    <button
+                      key={`${colIdx}-${rowIdx}`}
+                      type="button"
+                      onMouseEnter={() => setHoveredBlock({ day: cell.day, score: cell.score })}
+                      onMouseLeave={() => setHoveredBlock(null)}
+                      aria-label={`${cell.day}: capaian ${cell.score}%`}
+                      className={`w-3.5 h-3.5 rounded-[4px] ${BLOCK_COLORS[cell.level]} transition-transform duration-150 hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1470FF]`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Action Buttons Row matching Send Money / Receive Money / Cash Out / ... */}
+      {/* Action Buttons Row */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onOpenAddModal}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1470FF] hover:bg-[#0F5EE0] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(20,112,255,0.28)]"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Catat Kegiatan</span>
-        </button>
+        {!readOnly ? (
+          <>
+            <button
+              type="button"
+              onClick={onOpenAddModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-accent text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(20,112,255,0.22)]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Catat Kegiatan</span>
+            </button>
 
-        <button
-          type="button"
-          onClick={onOpenSubmitModal}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#111318] hover:bg-[#232730] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-        >
-          {employee.lastSubmittedAt ? (
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#4ADE80]" />
-          ) : (
-            <Send className="w-3.5 h-3.5" />
-          )}
-          <span>{employee.lastSubmittedAt ? 'Laporan Terkirim' : 'Kirim Laporan'}</span>
-        </button>
+            <button
+              type="button"
+              onClick={onOpenSubmitModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#111318] hover:bg-[#232730] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              {employee.lastSubmittedAt ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#4ADE80]" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
+              <span>{employee.lastSubmittedAt ? 'Laporan Terkirim' : 'Kirim Laporan'}</span>
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenReportTab}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-accent text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileBarChart2 className="w-3.5 h-3.5" />
+            <span>Lihat Laporan Bulanan</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -229,17 +261,19 @@ export const AchievementCard: React.FC<AchievementCardProps> = ({
                 <Printer className="w-3.5 h-3.5 text-[#6B7280]" />
                 <span>Pratinjau Cetak Resmi</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onResetDemoData();
-                  setMoreMenuOpen(false);
-                }}
-                className="w-full px-3.5 py-2 text-left text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] flex items-center gap-2"
-              >
-                <RotateCcw className="w-3.5 h-3.5 text-[#6B7280]" />
-                <span>Pulihkan Data Awal</span>
-              </button>
+              {onResetDemoData && !readOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetDemoData();
+                    setMoreMenuOpen(false);
+                  }}
+                  className="w-full px-3.5 py-2 text-left text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] flex items-center gap-2"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#6B7280]" />
+                  <span>Pulihkan Data Awal</span>
+                </button>
+              )}
             </div>
           )}
         </div>

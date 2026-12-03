@@ -25,10 +25,10 @@ export const ProductivityOverviewCard: React.FC<ProductivityOverviewCardProps> =
       <div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-[#1470FF]">
+            <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
               <BarChart3 className="w-[18px] h-[18px]" />
             </span>
-            <h2 className="text-[15px] font-semibold text-[#111318]">Ikhtisar Capaian & Output</h2>
+            <h2 className="text-[15px] font-semibold text-[#111318]">Ikhtisar Capaian &amp; Output</h2>
           </div>
 
           {/* Timeframe Selector mirroring Monthly v */}

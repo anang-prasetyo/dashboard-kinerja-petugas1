@@ -1,3 +1,5 @@
+export type UserRole = 'admin' | 'superuser' | 'general';
+
 export type NavTabId =
   | 'ringkasan'
   | 'aktivitas'
@@ -15,6 +17,29 @@ export type ActivityCategory =
 export type ActivityStatus = 'Selesai' | 'Proses' | 'Direview';
 
 export type PeriodScope = 'Hari Ini' | 'Minggu Ini' | 'Bulan Ini';
+
+export type ReportApprovalStatus =
+  | 'Belum Dikirim'
+  | 'Menunggu Persetujuan'
+  | 'Disetujui Atasan'
+  | 'Perlu Revisi';
+
+export type AccentThemeKey = 'cobalt' | 'indigo' | 'emerald' | 'obsidian';
+
+export interface AppAppearanceConfig {
+  brandName: string;
+  accentTheme: AccentThemeKey;
+  showAnnouncement: boolean;
+  announcementText: string;
+  compactMode: boolean;
+  widgets: {
+    heatmapMatrix: boolean;
+    distributionCard: boolean;
+    productivityChart: boolean;
+    activityTable: boolean;
+    kpiGoals: boolean;
+  };
+}
 
 export interface ActivityEntry {
   id: string;
@@ -48,7 +73,7 @@ export interface ChartColumnPoint {
   displayValue: string;
   rangeLabel: string;
   hoursLabel: string;
-  fillRatio: number; // 0.1 to 1.0
+  fillRatio: number;
 }
 
 export interface NotificationItem {
@@ -60,17 +85,31 @@ export interface NotificationItem {
   type: 'approval' | 'reminder' | 'target';
 }
 
+export interface MonthlyPerformanceMetric {
+  label: string;
+  value: string;
+  target: string;
+  percentage: number;
+}
+
 export interface EmployeeProfile {
   id: string;
+  email: string;
+  userRole: UserRole;
   firstName: string;
   fullName: string;
   nip: string;
   role: string;
   division: string;
+  teamName: string;
+  supervisorId: string | null;
   supervisorName: string;
   avatarUrl: string;
   dailyTargetMinutes: number;
-  achievementRates: Record<PeriodScope, { score: string; points: string; delta: string; caption: string }>;
+  achievementRates: Record<
+    PeriodScope,
+    { score: string; points: string; delta: string; caption: string }
+  >;
   totalOutputLabel: string;
   outputDelta: string;
   weeklyChart: ChartColumnPoint[];
@@ -78,18 +117,8 @@ export interface EmployeeProfile {
   heatmapBlocks: { day: string; score: number; level: 1 | 2 | 3 | 4 }[][];
   activities: ActivityEntry[];
   goals: KpiGoal[];
+  monthlyPerformance: MonthlyPerformanceMetric[];
   lastSubmittedAt: string | null;
-}
-
-export interface TeamPeerSummary {
-  id: string;
-  name: string;
-  role: string;
-  division: string;
-  avatarUrl: string;
-  todayHours: string;
-  completedTasks: number;
-  achievementPct: number;
-  reportStatus: 'Sudah Lapor' | 'Dalam Proses' | 'Disetujui Atasan';
-  highlightTask: string;
+  approvalStatus: ReportApprovalStatus;
+  supervisorFeedback: string | null;
 }

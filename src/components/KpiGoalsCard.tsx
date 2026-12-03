@@ -15,6 +15,7 @@ interface KpiGoalsCardProps {
   onIncrementGoal: (goalId: string) => void;
   onOpenAddGoalModal: () => void;
   onViewAllKpi?: () => void;
+  readOnly?: boolean;
 }
 
 const GOAL_ICONS: Record<KpiGoal['iconKey'], React.ComponentType<{ className?: string }>> = {
@@ -29,6 +30,7 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
   onIncrementGoal,
   onOpenAddGoalModal,
   onViewAllKpi,
+  readOnly = false,
 }) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -41,21 +43,23 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-[#1470FF]">
+            <span className="w-9 h-9 rounded-xl bg-[#F4F6FA] border border-[#EAECF0] flex items-center justify-center text-brand-accent">
               <Target className="w-[18px] h-[18px]" />
             </span>
             <h2 className="text-[15px] font-semibold text-[#111318]">Target &amp; KPI</h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenAddGoalModal}
-            aria-label="Tambah target KPI baru"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F7F8FA] hover:bg-[#ECEEF2] border border-[#E5E7EB] text-xs font-medium text-[#111318] transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#1470FF]" />
-            <span>Target</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={onOpenAddGoalModal}
+              aria-label="Tambah target KPI baru"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F7F8FA] hover:bg-[#ECEEF2] border border-[#E5E7EB] text-xs font-medium text-[#111318] transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-brand-accent" />
+              <span>Target</span>
+            </button>
+          )}
         </div>
 
         {/* Goal Items */}
@@ -84,31 +88,33 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
                     </div>
                   </div>
 
-                  <div className="relative shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setOpenMenuId((prev) => (prev === goal.id ? null : goal.id))}
-                      aria-label={`Menu target ${goal.title}`}
-                      className="w-7 h-7 rounded-full hover:bg-[#ECEEF2] flex items-center justify-center text-[#6B7280] hover:text-[#111318]"
-                    >
-                      <MoreHorizontal className="w-4 h-4" />
-                    </button>
+                  {!readOnly && (
+                    <div className="relative shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setOpenMenuId((prev) => (prev === goal.id ? null : goal.id))}
+                        aria-label={`Menu target ${goal.title}`}
+                        className="w-7 h-7 rounded-full hover:bg-[#ECEEF2] flex items-center justify-center text-[#6B7280] hover:text-[#111318]"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
 
-                    {openMenuId === goal.id && (
-                      <div className="absolute right-0 mt-1 w-40 rounded-xl bg-white border border-[#E5E7EB] shadow-lg py-1 z-20">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onIncrementGoal(goal.id);
-                            setOpenMenuId(null);
-                          }}
-                          className="w-full px-3 py-2 text-left text-xs font-medium text-[#1470FF] hover:bg-[#F4F8FF]"
-                        >
-                          +1 Tambah Progres
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                      {openMenuId === goal.id && (
+                        <div className="absolute right-0 mt-1 w-40 rounded-xl bg-white border border-[#E5E7EB] shadow-lg py-1 z-20">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onIncrementGoal(goal.id);
+                              setOpenMenuId(null);
+                            }}
+                            className="w-full px-3 py-2 text-left text-xs font-medium text-brand-accent hover:bg-[#F4F8FF]"
+                          >
+                            +1 Tambah Progres
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Progress Stats */}
@@ -139,9 +145,9 @@ export const KpiGoalsCard: React.FC<KpiGoalsCardProps> = ({
         <button
           type="button"
           onClick={onViewAllKpi}
-          className="mt-4 pt-3 border-t border-[#F1F3F5] w-full flex items-center justify-between text-xs font-semibold text-[#1470FF] hover:text-[#0F5EE0]"
+          className="mt-4 pt-3 border-t border-[#F1F3F5] w-full flex items-center justify-between text-xs font-semibold text-brand-accent hover:underline"
         >
-          <span>Kelola seluruh target &amp; OKR</span>
+          <span>{readOnly ? 'Lihat rincian hasil performa' : 'Kelola seluruh target & OKR'}</span>
           <ArrowUpRight className="w-4 h-4" />
         </button>
       )}
